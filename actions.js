@@ -1,0 +1,609 @@
+const TVI = { timeline: 0, list: 1 },
+  modal = $("modal");
+const validDate = (k) => typeof k == "string" && /^[1-9]\d{3}-\d\d-\d\d$/.test(k) && iso(parse(k)) === k;
+const dateBox = (k = day) =>
+  `<input type="date" id="date" min="1000-01-01" max="9999-12-31" value="${k}" required>`;
+const button = (label, action, cls = "chip") =>
+  `<button type="button" class="${cls}" data-do="${action}">${label}</button>`;
+function form(title, fields, submit, handler, left = "") {
+  modal.innerHTML = `<form><div class="pair"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("close", "Close", "close")}</div>
+ ${fields}<div role="alert" id="error"></div>${submit ? `<footer>${left}<div class="sp"></div>${button("Cancel", "close")}<button class="primary">${submit}</button></footer>` : ""}</form>`;
+  modal.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    handler?.();
+  };
+  if (!modal.open) modal.showModal();
+  (modal.querySelector("input:not([type=hidden]),select") || $("modalTitle")).focus();
+}
+function finish(msg, snap) {
+  modal.close();
+  save();
+  render();
+  if (msg) toast(msg, snap);
+}
+function stopRepeat(rid, k) {
+  S.rec = (S.rec || []).filter((r) => r.id !== rid);
+  for (const [date, list] of Object.entries(S.tasks)) {
+    if (date > k) S.tasks[date] = list.filter((x) => x.rid !== rid || x.d);
+  }
+}
+function openEd(id, start, draftInput) {
+  const t = id != null ? bget(day, id) : null,
+    rec = t?.rid && S.rec?.find((r) => r.id === t.rid);
+  const a = t?.s || (start != null ? hm(start) : ""),
+    b = t?.e || (start != null ? hm(Math.min(start + 60, 1439)) : "");
+  let c = t?.c ?? (filter == "all" ? 0 : +filter);
+  form(
+    t ? "Edit task" : "Add task",
+    `<label>Task name<input id="et" autocomplete="off" maxlength="140" required placeholder="What needs doing?" value="${esc(t?.t ?? draftInput?.value ?? "")}"></label>
+ <div class="ecat">${CATS.map(([name], i) => `<button class="chip" type="button" data-cat="${i}" aria-pressed="${i === c}"><i class="kd k${i}"></i>${name}</button>`).join("")}</div>
+ <div class="fields"><label>Date${dateBox()}</label>${rec ? '<label class="check"><input type="checkbox" id="future">Apply to future repeats</label>' : `<label>Repeat<select id="repeat"><option value="">Never</option><option value="d">Daily</option><option value="w">Weekdays</option><option value="wk">Weekly</option></select></label>`}</div>
+ <div class="fields"><label>Start time<input type="time" id="es" value="${a}"></label><label>End time<input type="time" id="ee" value="${b}"></label></div>
+ ${button("Remove time", "untimed", "link")}`,
+    t ? "Save changes" : "Add task",
+    () => {
+      const title = $("et").value.trim(),
+        k = $("date").value,
+        s = $("es").value,
+        e = $("ee").value || (s ? hm(Math.min(1439, mn(s) + 60)) : "");
+      if (!title) return error("Enter a task name.");
+      if (e && (!s || s >= e)) return error("Choose a start time before the end time.");
+      const all = $("future")?.checked;
+      if (all && day !== k) return error("Change the date for a single occurrence only.");
+      const data = { t: title, c, s: s || undefined, e: e || undefined };
+      const item = t || { id: S.id++, d: false };
+      if (t && day !== k) {
+        bdel(day, id);
+        delete item.rid;
+      }
+      if (!t || day !== k) bl(k).push(item);
+      Object.assign(item, data);
+      delete item.sample;
+      if (all) {
+        Object.assign(rec, data);
+        for (const [date, list] of Object.entries(S.tasks))
+          if (date > k) for (const x of list) if (x.rid === rec.id && !x.d) Object.assign(x, data);
+      }
+      const r = $("repeat")?.value;
+      if (r) {
+        item.rid = S.id++;
+        (S.rec ??= []).push({ ...data, id: item.rid, r, start: k, dow: (parse(k).getDay() + 6) % 7 });
+      }
+      if (draftInput) draftInput.value = "";
+      day = k;
+      resetDay();
+      finish(t ? "Task updated" : "Task added");
+    },
+    t ? button("Delete", "deleteTask", "link danger") : "",
+  );
+  modal.querySelectorAll("[data-cat]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        c = +btn.dataset.cat;
+        modal.querySelectorAll("[data-cat]").forEach((x) => x.setAttribute("aria-pressed", x === btn));
+      }),
+  );
+  if (t) modal.querySelector('[data-do="deleteTask"]').dataset.id = t.id;
+  $("et").select();
+}
+function error(msg) {
+  $("error").textContent = msg;
+}
+function editHabit(id) {
+  const h = S.habits.find((h) => h.id == id),
+    selected = new Set(h?.days || [0, 1, 2, 3, 4, 5, 6]);
+  form(
+    h ? "Edit habit" : "Add habit",
+    `<label>Habit name<input id="habitName" maxlength="90" value="${esc(h?.n || "")}" required autocomplete="off"></label>
+ <div class="weekdays">${DOW.map((d, i) => `<button class="chip" type="button" data-wd="${i}" aria-pressed="${selected.has(i)}">${d}</button>`).join("")}</div>`,
+    h ? "Save changes" : "Add habit",
+    () => {
+      const n = $("habitName").value.trim();
+      if (!n || !selected.size) return error("Enter a name and choose at least one day.");
+      const data = { n, days: selected.size === 7 ? undefined : [...selected].sort() };
+      if (h) {
+        Object.assign(h, data);
+        delete h.sample;
+      } else S.habits.push({ ...data, start: view === "today" ? day : TODAY, id: S.id++ });
+      finish("Habit saved");
+    },
+    h ? button("Delete", "deleteHabit", "link danger") : "",
+  );
+  if (h) modal.querySelector('[data-do="deleteHabit"]').dataset.id = id;
+  modal.querySelectorAll("[data-wd]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const d = +btn.dataset.wd;
+        selected.has(d) ? selected.delete(d) : selected.add(d);
+        btn.setAttribute("aria-pressed", selected.has(d));
+      }),
+  );
+}
+function logSleep() {
+  const t = S.sleepT?.[day],
+    g = sGoal();
+  form(
+    "Log sleep",
+    `<div class="fields"><label>Bedtime<input type="time" id="bed" required value="${t?.b || "23:00"}"></label><label>Wake-up<input type="time" id="wake" required value="${t?.w || hm((1380 + Math.round(60 * g)) % 1440)}"></label></div><p id="duration"></p>`,
+    "Save sleep",
+    () => {
+      const tm = { b: $("bed").value, w: $("wake").value },
+        min = sMin(tm);
+      if (!min) return error("Choose different sleep and wake times.");
+      (S.sleepT ??= {})[day] = tm;
+      (S.sleep ??= {})[day] = Math.round(min / 30) / 2;
+      finish("Sleep saved");
+    },
+    S.sleep?.[day] != null ? button("Clear", "clearSleep", "link danger") : "",
+  );
+  const update = () =>
+    ($("duration").textContent = fd(sMin({ b: $("bed").value, w: $("wake").value }) || 0) + " asleep");
+  $("bed").oninput = $("wake").oninput = update;
+  update();
+}
+function targets() {
+  const days = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
+  form(
+    "Daily check-in",
+    `<label>Water logged (ml)<input id="ml" type="number" min="0" required value="${S.water?.[day] || 0}"></label>
+ <div class="fields"><label>Water target (ml)<input id="waterGoal" type="number" min="250" max="10000" required value="${wGoal()}"></label>
+ <label>Sleep target (hours)<input id="sleepGoal" type="number" min="3" max="14" step="0.5" required value="${sGoal()}"></label></div>
+ <h3>Mood over seven days</h3><div class="moodWeek">${days.map((k) => `<div>${S.mood[k] != null ? face(S.mood[k]) : "–"}<small>${DOW[(parse(k).getDay() + 6) % 7]}</small></div>`).join("")}</div>`,
+    "Save",
+    () => {
+      (S.water ??= {})[day] = +$("ml").value;
+      S.cfg = { ...S.cfg, water: +$("waterGoal").value, sleep: +$("sleepGoal").value };
+      finish("Check-in saved");
+    },
+    button("+500 ml", "extra"),
+  );
+}
+function search() {
+  form(
+    "Search Orbit",
+    '<input type="search" id="query" placeholder="Find tasks, habits, notes or goals" aria-label="Search"><div class="results" id="results"></div>',
+    null,
+  );
+  const rows = [];
+  for (const k of Object.keys(S.tasks).sort().reverse())
+    for (const t of S.tasks[k]) rows.push([t.t, k, "today", k]);
+  for (const h of S.habits) rows.push([h.n, "Habit", "habits"]);
+  for (const g of S.goals || []) rows.push([g.t, "Goal", "goals"]);
+  for (const [k, n] of Object.entries(S.notes)) if (n) rows.push([n, "Note · " + k, "today", k]);
+  function results() {
+    const matched = rows
+      .filter(([title]) => title.toLowerCase().includes($("query").value.trim().toLowerCase()))
+      .slice(0, 50);
+    $("results").innerHTML =
+      matched
+        .map(
+          ([title, label], i) =>
+            `<button type="button" data-index="${i}">${esc(title.slice(0, 120))}<small>${esc(label)}</small></button>`,
+        )
+        .join("") || "<p>No matches found.</p>";
+    $("results").onclick = (e) => {
+      const el = e.target.closest("[data-index]");
+      if (!el) return;
+      const [, , v, k] = matched[el.dataset.index];
+      view = v;
+      day = k || TODAY;
+      ym = day.slice(0, 7);
+      modal.close();
+      resetDay();
+      render();
+      window.scrollTo(0, 0);
+    };
+  }
+  $("query").oninput = results;
+  results();
+  modal.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    $("results").querySelector("button")?.click();
+  };
+}
+function starter(remove) {
+  const snap = JSON.stringify(S);
+  for (const list of [...Object.values(S.tasks), S.inbox || []])
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (remove && list[i].sample && !list[i].d) list.splice(i, 1);
+      else delete list[i].sample;
+    }
+  if (remove) S.habits = S.habits.filter((h) => !h.sample || hDates(h.id).length);
+  S.habits.forEach((h) => delete h.sample);
+  delete S.starter;
+  finish(remove ? "Unused examples removed" : "Plan saved", snap);
+}
+const actions = {
+  mode() {
+    setT(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+    applyTheme();
+    render();
+  },
+  new: () => openEd(),
+  quickEditor: () => openEd(null, null, $("quickTitle")),
+  newHabit: () => editHabit(),
+  habit: (d) => editHabit(d.id),
+  sleepLog: logSleep,
+  wellness: targets,
+  search,
+  newGoal() {
+    if (!$("gi").value.trim()) return $("gi").focus();
+    $("gi").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  },
+  prevMonth: () => calendarShift(-1),
+  nextMonth: () => calendarShift(1),
+  close: () => modal.close(),
+  keep: () => starter(false),
+  remove: () => starter(true),
+  untimed() {
+    $("es").value = $("ee").value = "";
+  },
+  date() {
+    form("Go to date", dateBox(), "Open day", () => gotoDay($("date").value), button("Today", "today"));
+  },
+  today: () => gotoDay(TODAY),
+  options(d) {
+    const t = bget(day, d.id);
+    if (!t) return;
+    form(
+      t.t,
+      `<div class="choices">${button("Edit task", "edit")}${button("Move to next day", "move")}${button("Duplicate", "copy")}${S.rec?.some((r) => r.id === t.rid) ? button("Stop repeating", "stop") : ""}${button("Delete task", "deleteTask", "chip danger")}</div>`,
+    );
+    modal.querySelectorAll(".choices button").forEach((x) => (x.dataset.id = d.id));
+  },
+  edit: (d) => openEd(d.id),
+  stop(d) {
+    const sn = JSON.stringify(S);
+    stopRepeat(bget(day, d.id).rid, day);
+    finish("Repeat stopped", sn);
+  },
+  move(d) {
+    const sn = JSON.stringify(S);
+    bmove(day, d.id, shift(day, 1));
+    finish("Moved to next day", sn);
+  },
+  copy(d) {
+    const t = { ...bget(day, d.id), id: S.id++, d: false };
+    delete t.rid;
+    delete t.sample;
+    bl(day).push(t);
+    finish("Task duplicated");
+  },
+  deleteTask(d) {
+    const sn = JSON.stringify(S);
+    bdel(day, d.id);
+    finish("Task deleted", sn);
+  },
+  deleteHabit(d) {
+    const sn = JSON.stringify(S);
+    S.habits = S.habits.filter((h) => h.id != d.id);
+    for (const key of Object.keys(S.hab)) if (key.startsWith(d.id + "|")) delete S.hab[key];
+    finish("Habit deleted", sn);
+  },
+  filter() {
+    form(
+      "Filter tasks",
+      `<label>Category<select id="category"><option value="all">All categories</option>${CATS.map(([n], i) => `<option value="${i}" ${i == filter ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+ <label class="check"><input type="checkbox" id="hide" ${hideDone ? "checked" : ""}>Hide completed tasks</label>`,
+      "Apply",
+      () => {
+        filter = $("category").value;
+        hideDone = $("hide").checked;
+        modal.close();
+        render();
+      },
+      button("Reset", "reset"),
+    );
+  },
+  reset() {
+    filter = "all";
+    hideDone = false;
+    modal.close();
+    render();
+  },
+  extra() {
+    $("ml").value = +$("ml").value + 500;
+  },
+  amount: (d) => water(+d.ml),
+  more: () => water((S.water?.[day] || 0) + 250),
+  less: () => water((S.water?.[day] || 0) - 250),
+  clearSleep() {
+    const sn = JSON.stringify(S);
+    delete S.sleep[day];
+    if (S.sleepT) delete S.sleepT[day];
+    finish("Sleep cleared", sn);
+  },
+  erase() {
+    form(
+      "Clear all data?",
+      "<p>This removes your plan and tracking history from this browser and any synced account. Export a backup first if you want a copy.</p>",
+      "Clear all data",
+      () => {
+        const sn = JSON.stringify(S);
+        seed();
+        resetDay();
+        finish("Data cleared", sn);
+      },
+    );
+  },
+};
+function water(ml) {
+  (S.water ??= {})[day] = Math.max(0, ml);
+  save();
+  render();
+}
+function calendarShift(n) {
+  const d = parse((miniMonth || (view == "month" && mv == "cal" ? ym : day.slice(0, 7))) + "-01");
+  d.setMonth(d.getMonth() + n);
+  miniMonth = iso(d).slice(0, 7);
+  side();
+}
+function gotoDay(k) {
+  day = k;
+  resetDay();
+  modal.close();
+  render();
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-do]");
+  if (b) actions[b.dataset.do](b.dataset);
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id != "quick") return;
+  e.preventDefault();
+  const t = $("quickTitle").value.trim();
+  if (t) {
+    $("quickTitle").value = "";
+    bl(day).push({ id: S.id++, c: filter == "all" ? 0 : +filter, t, d: false });
+    save();
+    render();
+    $("quickTitle").focus();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() == "k" && !modal.open) {
+    e.preventDefault();
+    search();
+  }
+});
+modal.addEventListener("click", (e) => {
+  if (e.target === modal) modal.close();
+});
+function vTheme() {
+  return `<header class="hd"><h1>Settings</h1></header><div class="settings"><section class="card"><h2>Appearance</h2><div class="tps">${[
+    ["auto", "Match system", "theme"],
+    ["dark", "Navy", "sleep"],
+    ["light", "Light", "sun"],
+  ]
+    .map(
+      ([id, name, i]) =>
+        `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}">${ic(i)}${name}</button>`,
+    )
+    .join("")}</div></section>
+ <section class="card"><h2>Backups</h2><p>Orbit saves data in this browser. Export a backup before changing devices, browsers or website addresses.</p>
+ <div class="stp"><button class="chip" data-a="ex">Export backup</button><button class="chip" data-a="im">Import backup</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
+ ${FB_CONFIG ? `<section class="card"><h2>Account</h2><div id="acctbox">${acct()}</div></section>` : ""}
+ <section class="card"><h2>Keyboard shortcuts</h2><p>Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.</p></section>
+ <section class="card"><h2>Reset Orbit</h2>${button("Clear all data", "erase", "chip danger")}</section></div>`;
+}
+// Validate the original Orbit v2 format before applying a backup.
+function validate(j) {
+  const check = (ok) => {
+    if (!ok) throw new Error("Invalid backup");
+  };
+  const obj = (o) => o && typeof o === "object" && !Array.isArray(o);
+  const time = (s) => !s || (typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s));
+  const id = (i) => Number.isSafeInteger(i) && i >= 0;
+  const days = (a) => Array.isArray(a) && a.length > 0 && a.every((n) => id(n) && n < 7);
+  const str = (s) => typeof s === "string";
+  const task = (t) => {
+    check(
+      id(t.id) &&
+        str(t.t) &&
+        id(t.c) &&
+        t.c < 4 &&
+        time(t.s) &&
+        time(t.e) &&
+        !!t.s === !!t.e &&
+        (!t.rid || id(t.rid)),
+    );
+  };
+  check(obj(j) && obj(j.tasks) && Array.isArray(j.habits) && id(j.id));
+  check(!j.plan || (days(j.plan.days) && [1, 2].includes(j.plan.w)));
+  for (const f of ["inbox", "rec", "goals"]) check(!j[f] || Array.isArray(j[f]));
+  for (const f of ["notes", "mood", "sleep", "water", "hab", "refl", "sleepT", "cfg", "skip"]) {
+    j[f] ??= {};
+    check(obj(j[f]));
+  }
+  for (const [k, items] of Object.entries(j.tasks)) {
+    check(validDate(k) && Array.isArray(items));
+    items.forEach(task);
+  }
+  for (const h of j.habits)
+    check(id(h.id) && str(h.n) && (!h.days || days(h.days)) && (!h.start || validDate(h.start)));
+  for (const k of Object.keys(j.hab)) check(/^\d+\|/.test(k) && validDate(k.split("|")[1]));
+  for (const t of j.inbox || []) task(t);
+  for (const r of j.rec || []) {
+    task(r);
+    check(validDate(r.start) && ["w", "d", "wk"].includes(r.r));
+  }
+  for (const g of j.goals || [])
+    check(
+      id(g.id) &&
+        str(g.t) &&
+        (!g.due || validDate(g.due)) &&
+        Number.isFinite(g.p) &&
+        g.p >= 0 &&
+        g.p <= 100 &&
+        (!g.prev || Number.isFinite(g.prev)),
+    );
+  for (const k of ["water", "sleep", "mood", "sleepT", "notes"])
+    for (const [d, x] of Object.entries(j[k])) {
+      check(validDate(d));
+      check(
+        k === "notes"
+          ? str(x)
+          : k === "sleepT"
+            ? obj(x) && time(x.b) && time(x.w)
+            : Number.isFinite(x) && x >= 0,
+      );
+    }
+  for (const x of Object.values(j.refl)) check(str(x));
+  for (const x of Object.values(j.cfg)) check(Number.isFinite(x) && x > 0);
+  return j;
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "fi") return;
+  const f = e.target.files[0];
+  if (!f) return;
+  e.target.value = "";
+  try {
+    const data = validate(JSON.parse(await f.text()));
+    form(
+      "Restore backup?",
+      `<p>Replace your current data with ${Object.values(data.tasks).flat().length} tasks and ${data.habits.length} habits from this backup? Your other tracking data will also be replaced.</p>`,
+      "Restore backup",
+      () => {
+        const snap = JSON.stringify(S);
+        S = data;
+        resetDay();
+        finish("Backup restored", snap);
+      },
+    );
+  } catch {
+    toast("Could not read this file. Choose an Orbit JSON backup.");
+  }
+});
+if (FB_CONFIG)
+  fbInit().catch(() => {
+    authErr = "Cloud sync unavailable";
+    side();
+  });
+render();
+
+// The goal date is optional. Keep it on the trigger until the goal is submitted.
+function initGoalCalendar() {
+  const trigger = $("gd"),
+    panel = $("goalPicker");
+  let cursor,
+    months = false;
+
+  function place() {
+    const rect = trigger.getBoundingClientRect();
+    const top = rect.bottom + 8;
+    const bottom = matchMedia("(max-width:1000px)").matches
+      ? $("side").getBoundingClientRect().top - 8
+      : innerHeight - 10;
+    const above = rect.top - panel.offsetHeight - 8;
+    const left = Math.max(
+      10,
+      Math.min(rect.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 10),
+    );
+    panel.style.left = left + "px";
+    panel.style.top =
+      Math.max(
+        10,
+        top + panel.offsetHeight <= bottom
+          ? top
+          : above >= 10
+            ? above
+            : (bottom - panel.offsetHeight) / 2,
+      ) + "px";
+  }
+
+  function select(k) {
+    trigger.value = k;
+    const d = k && parse(k);
+    const text = k
+      ? MON[d.getMonth()].slice(0, 3) + " " + d.getDate() + ", " + d.getFullYear()
+      : "Target date";
+    trigger.querySelector("span").textContent = text;
+    trigger.setAttribute("aria-label", k ? "Target date, " + text : text);
+    panel.hidePopover();
+    trigger.focus({ preventScroll: true });
+  }
+
+  function moveMonth(offset) {
+    const d = parse(cursor),
+      y = d.getFullYear(),
+      m = d.getMonth() + offset;
+    const last = new Date(y, m + 1, 0).getDate();
+    const next = iso(new Date(y, m, Math.min(d.getDate(), last)));
+    if (validDate(next)) cursor = next;
+  }
+
+  function draw(focus) {
+    const d = parse(cursor),
+      m = d.getMonth(),
+      y = d.getFullYear();
+    const first = new Date(y, m, 1);
+    const start = wsOf(iso(first));
+    const weeks = Math.ceil((((first.getDay() + 6) % 7) + new Date(y, m + 1, 0).getDate()) / 7);
+    const days = Array.from({ length: weeks * 7 }, (_, i) => {
+      const k = shift(start, i),
+        date = parse(k);
+      return `<button type="button" data-date="${k}" class="${date.getMonth() === m ? "" : "adjacent"}"
+        tabindex="${k === cursor ? 0 : -1}" aria-label="${MON[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}"
+        aria-pressed="${k === trigger.value}" ${k === TODAY ? 'aria-current="date"' : ""}>${date.getDate()}</button>`;
+    }).join("");
+    const monthChoices = MON.map(
+      (name, i) =>
+        `<button type="button" data-month="${i}" aria-pressed="${i === m}">${name.slice(0, 3)}</button>`,
+    ).join("");
+    const unit = months ? "year" : "month";
+    panel.innerHTML = `<div class="pickerHead">
+      <button type="button" data-toggle aria-label="${months ? "Show days" : "Choose month and year"}">${months ? y : MON[m] + " " + y}${ic("down")}</button>
+      <button type="button" data-offset="-1" aria-label="Previous ${unit}">${CL}</button>
+      <button type="button" data-offset="1" aria-label="Next ${unit}">${CR}</button>
+    </div>
+    ${
+      months
+        ? `<div class="pickerMonths">${monthChoices}</div>`
+        : `<div class="pickerDays">${DOW.map((n) => `<span>${n.slice(0, 2)}</span>`).join("")}${days}</div>`
+    }
+    <div class="pickerFoot"><button type="button" data-clear>Clear</button><button type="button" data-today>Today</button></div>`;
+    place();
+    panel
+      .querySelector(focus || (months ? "[data-month][aria-pressed=true]" : '[data-date][tabindex="0"]'))
+      ?.focus({ preventScroll: true });
+  }
+
+  panel.addEventListener("toggle", (e) => {
+    if (e.newState !== "open") return;
+    cursor = trigger.value || (ym === TODAY.slice(0, 7) ? TODAY : ym + "-01");
+    months = false;
+    draw();
+  });
+  panel.onclick = (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const v = btn.dataset;
+    if (v.date) return select(v.date);
+    if ("clear" in v) return select("");
+    if ("today" in v) return select(TODAY);
+    if (v.offset) {
+      moveMonth(+v.offset * (months ? 12 : 1));
+      return draw(`[data-offset="${v.offset}"]`);
+    }
+    if ("month" in v) moveMonth(+v.month - parse(cursor).getMonth());
+    months = !months;
+    draw();
+  };
+  panel.onkeydown = (e) => {
+    if (!e.target.dataset.date) return;
+    const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (offset) cursor = shift(cursor, offset);
+    else if (e.key === "PageUp" || e.key === "PageDown")
+      moveMonth((e.key === "PageUp" ? -1 : 1) * (e.shiftKey ? 12 : 1));
+    else return;
+    e.preventDefault();
+    draw();
+  };
+}
+function closeGoalCalendar() {
+  const panel = $("goalPicker");
+  if (panel?.matches(":popover-open")) panel.hidePopover();
+}
+window.addEventListener("resize", closeGoalCalendar);
+window.addEventListener("scroll", closeGoalCalendar, { passive: true });

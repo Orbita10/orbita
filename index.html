@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Orbit — Daily planner</title>
+    <link rel="icon" href="assets/orbit.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="assets/icon-192.png" />
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="orbit.css" />
+  </head>
+  <body>
+    <div id="warning" role="alert" hidden>
+      Storage unavailable. Export a backup in Settings before closing this page.
+    </div>
+    <div class="shell">
+      <nav class="side" id="side" aria-label="Main"></nav>
+      <main id="app"></main>
+    </div>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <noscript>Enable JavaScript to use Orbit.</noscript>
+    <script src="config.js"></script>
+    <script src="sync.js"></script>
+    <script src="planner.js"></script>
+    <script src="app.js"></script>
+    <script src="actions.js"></script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
 const name = "orbit-" + self.registration.scope + "-";
-const cacheKey = name + "v4";
+const cacheKey = name + "v8";
 const appFiles = [
   "./",
   "index.html",
@@ -7,6 +7,12 @@ const appFiles = [
   "theme.js",
   "base.css",
   "orbit.css",
+  "today.css",
+  "planner.css",
+  "habits.css",
+  "goals.css",
+  "sleep.css",
+  "insights.css",
   "sync.js",
   "planner.js",
   "app.js",
@@ -20,6 +26,8 @@ const appFiles = [
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/manrope-latin-wght-normal.woff2",
+  "assets/inter-latin-wght-normal.woff2",
+  "assets/inter-cyrillic-wght-normal.woff2",
 ];
 const urls = new Set(appFiles.map((file) => new URL(file, self.registration.scope).href));
 self.addEventListener("install", (event) =>

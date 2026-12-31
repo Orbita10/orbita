@@ -89,29 +89,22 @@ function save() {
 function seed() {
   S = { tasks: {}, habits: [], hab: {}, notes: {}, mood: {}, id: 100, ts: 0 };
 }
-const pct = (k) => {
-  const L = S.tasks[k] || [];
-  return L.length ? L.filter((t) => t.d).length / L.length : null;
-};
+const pct = (k) => insightDay(k).rate;
 const $ = (id) => document.getElementById(id);
 function mCal() {
   const [y, m] = ym.split("-").map(Number),
     off = (new Date(y, m - 1, 1).getDay() + 6) % 7,
     n = new Date(y, m, 0).getDate();
-  let cells = DOW.map((d) => `<div class="dw">${d}</div>`).join("") + "<i></i>".repeat(off),
-    tot = 0,
-    dn = 0,
-    sum = 0,
-    cnt = 0,
-    best = null,
-    st = 0,
-    bs = 0;
-  for (let d = 1; d <= n; d++) {
-    const k = y + "-" + pad(m) + "-" + pad(d),
+  let cells = DOW.map((d) => `<div class="dw">${d}</div>`).join(""),
+    tot = 0, dn = 0, sum = 0, cnt = 0, best = null, st = 0, bs = 0;
+  const end = Math.ceil((n + off) / 7) * 7 - off;
+  for (let d = 1 - off; d <= end; d++) {
+    const k = shift(ym + "-01", d - 1),
+      adjacent = d < 1 || d > n,
       L = previewTasks(k),
       x = L.filter((t) => t.d).length,
-      p = L.length ? x / L.length : null;
-    if (L.length) {
+      p = L.length ? x / L.length : 0;
+    if (!adjacent && L.length) {
       tot += L.length;
       dn += x;
       sum += p;
@@ -122,17 +115,24 @@ function mCal() {
         bs = Math.max(bs, st);
       } else st = 0;
     } else st = 0;
-    cells += `<button class="cell ${k == TODAY ? "now" : ""}" data-a="go" data-k="${k}" aria-label="${k}, ${x} of ${L.length} tasks complete" style="--p:${p == null ? 0 : Math.round(p * 28)}%">${d}<span class="preview">${L.slice(
-      0,
-      2,
-    )
-      .map((t) => `<span title="${esc(t.t)}"><i class="kd k${t.c}"></i>${esc(t.t)}</span>`)
-      .join(
-        "",
-      )}</span><small>${p == null ? "" : x + "/" + L.length + " · " + Math.round(p * 100) + "%"}</small></button>`;
+    const preview = L.slice(0, 2).map(t =>
+      `<span class="k${t.c} ${t.d ? "finished" : ""}" title="${esc(t.t)}"><i class="kd"></i>${esc(t.t)}</span>`
+    ).join("");
+    const percent = Math.round(p * 100);
+    cells += `<button class="cell${k === TODAY ? " now" : ""}${adjacent ? " adjacent" : ""}${p === 1 ? " complete" : ""}"
+      data-a="go" data-k="${k}" aria-label="${k}, ${x} of ${L.length} tasks complete" ${k === TODAY ? 'aria-current="date"' : ""}>
+      <span class="dateNum">${parse(k).getDate()}</span>
+      ${L.length ? `<span class="preview">${preview}</span><small title="${percent}% complete">
+      <span class="cellMeter"><i style="width:${percent}%"></i></span>${x}/${L.length}</small>` : ""}
+    </button>`;
   }
-  return `<div class="card"><div class="cal">${cells}</div></div>
- <div class="stats"><div class="card"><span class="mu">Completed</span><b>${dn}/${tot}</b></div><div class="card"><span class="mu">Average day</span><b>${cnt ? Math.round((sum / cnt) * 100) : 0}%</b></div><div class="card"><span class="mu">Best streak</span><b>${bs} d</b></div><div class="card"><span class="mu">Best day</span><b>${best ? MON[m - 1].slice(0, 3) + " " + best[0] : "—"}</b></div></div>`;
+  return `<div class="cal">${cells}</div>
+    <div class="monthTotals">
+      <div>Completed<b>${dn}/${tot}</b></div>
+      <div>Average day<b>${cnt ? Math.round((sum / cnt) * 100) + "%" : "—"}</b></div>
+      <div title="Consecutive days with at least 70% of tasks completed">Best streak<b>${bs} d</b></div>
+      <div>Best day<b>${best ? MON[m - 1].slice(0, 3) + " " + best[0] : "—"}</b></div>
+    </div>`;
 }
 let mv = (() => {
     try {
@@ -179,40 +179,56 @@ function mTitle() {
     f = (d) => MON[d.getMonth()].slice(0, 3) + " " + d.getDate();
   return f(a) + " – " + f(b) + ", " + b.getFullYear();
 }
+function boardTask(t, k, prev, next) {
+  const a = `data-c="${k}" data-i="${t.id}"`;
+  const move = (date, label, arrow) => date
+    ? `<button data-a="bm" ${a} data-to="${date}" aria-label="${label}" title="Move to ${date}">${arrow}</button>` : "";
+  return `<div class="pt k${t.c} ${t.d ? "dn" : ""}" draggable="true" ${a}>
+    <button class="ck" data-a="bt" ${a} aria-label="Complete ${esc(t.t)}" aria-pressed="${!!t.d}">${t.d ? CK : ""}</button>
+    <span class="pn">${esc(t.t)}</span>
+    <small><i class="kd"></i>${CATS[t.c][0]}${t.s ? `<time>${t.s}</time>` : ""}</small>
+    <span class="pm">${move(prev,"Move earlier",CL)}${move(next,"Move later",CR)}
+    <button data-a="bx" ${a} aria-label="Delete ${esc(t.t)}" title="Delete">${XI}</button></span>
+  </div>`;
+}
 function mBoard() {
-  const W = WS(),
-    cols = Array.from({ length: 7 }, (_, i) => shift(W, i));
-  // Keep any previously saved backlog available until it has been scheduled.
-  if (S.inbox?.length) cols.unshift("inbox");
-  let tot = 0,
-    dn = 0,
-    busy = null;
-  const H = cols
-    .map((k) => {
-      const inb = k == "inbox";
-      if (!inb) ensure(k);
-      const L = inb ? S.inbox || [] : S.tasks[k] || [],
-        x = L.filter((t) => t.d).length,
-        d = inb ? null : parse(k);
-      if (!inb) {
-        tot += L.length;
-        dn += x;
-        if (L.length && (!busy || L.length > busy[1])) busy = [k, L.length];
-      }
-      const pv = inb ? null : shift(k, -1),
-        nx = inb ? W : shift(k, 1);
-      const items = L.map((t) => {
-        const a = `data-c="${k}" data-i="${t.id}"`;
-        return `<div class="pt ${t.d ? "dn" : ""}" draggable="true" ${a}><button class="ck" data-a="bt" ${a} aria-label="Toggle">${t.d ? CK : ""}</button><span class="pn"><i class="kd k${t.c}"></i>${esc(t.t)}</span><span class="pm">${pv ? `<button data-a="bm" ${a} data-to="${pv}" aria-label="Move earlier">${CL}</button>` : ""}${nx ? `<button data-a="bm" ${a} data-to="${nx}" aria-label="Move later">${CR}</button>` : ""}<button data-a="bx" ${a} aria-label="Delete">${XI}</button></span></div>`;
-      }).join("");
-      const head = inb
-        ? `<div class="dh"><div><b class="dt">Backlog</b><span class="mu">Not scheduled</span></div><span class="pill">${L.length}</span></div>`
-        : `<button class="dh" data-a="go" data-k="${k}" aria-label="Open ${k}"><div><b class="dt">${d.getDate()}</b><span class="mu">${DOW[(d.getDay() + 6) % 7]}${k == TODAY ? ", today" : ""}</span></div><span class="pill">${L.length ? x + "/" + L.length : "0"}</span></button>`;
-      return `<div class="dcol ${k == TODAY ? "now" : ""}" data-c="${k}">${head}<div class="dl">${items || '<div class="empty">Drop a task here</div>'}</div><input class="bin" data-c="${k}" placeholder="+ Add task" aria-label="Add task" autocomplete="off"></div>`;
-    })
-    .join("");
-  const cfg = `<div class="g"><span class="lb">${tot} planned, ${dn} done${busy ? ", busiest: " + DOW[(parse(busy[0]).getDay() + 6) % 7] : ""}</span></div>`;
-  return `<div class="card btool">${cfg}<div class="g"><span class="lb">New tasks go to</span><select id="bcat" aria-label="Category">${CATS.map((c, i) => `<option value="${i}" data-k="${i}" ${bcat == i ? "selected" : ""}>${c[0]}</option>`).join("")}</select></div></div><div class="board ${mv == "week" ? "w7" : ""}">${H}</div>`;
+  const W = WS();
+  let tot = 0, dn = 0, busy = null;
+  const add = k => `<div class="boardAdd"><input class="bin" data-c="${k}" placeholder="Add task" aria-label="Add task to ${k}" autocomplete="off">
+    <button data-do="boardAdd" data-c="${k}" aria-label="Add task to ${k}">${ic("plus")}</button></div>`;
+  const columns = DOW.map((name, i) => {
+    const k = shift(W, i);
+    ensure(k);
+    const list = S.tasks[k] || [],
+      x = list.filter(t => t.d).length;
+    tot += list.length;
+    dn += x;
+    if (list.length && (!busy || list.length > busy.count)) busy = {name, count: list.length};
+    return `<section class="dcol ${k === TODAY ? "now" : ""}" data-c="${k}">
+      <button class="dh" data-a="go" data-k="${k}" ${k === TODAY ? 'aria-current="date"' : ""} aria-label="Open ${k}, ${x} of ${list.length} done">
+        <span>${name}</span><b>${parse(k).getDate()}</b>${list.length ? `<small>${x}/${list.length}</small>` : ""}
+      </button>
+      ${add(k)}
+      <div class="dl">${list.map(t => boardTask(t, k, shift(k, -1), shift(k, 1))).join("")}</div>
+    </section>`;
+  }).join("");
+  // Legacy unscheduled tasks stay available without displacing a weekday.
+  const backlog = S.inbox?.length ? `<section class="dcol backlog" data-c="inbox">
+    <h2>Backlog (${S.inbox.length})</h2>${add("inbox")}
+    <div class="dl">${S.inbox.map(t => boardTask(t,"inbox",null,W)).join("")}</div></section>` : "";
+  return `<div class="btool"><div class="lb"><b>${dn} of ${tot} done</b>${busy ? `<span>Busiest day · ${busy.name}</span>` : ""}</div>
+    <label>New tasks go to <select id="bcat" aria-label="Category">${CATS.map((c, i) => `<option value="${i}" ${bcat == i ? "selected" : ""}>${c[0]}</option>`).join("")}</select></label></div>
+    ${backlog}<div class="board w7" role="region" aria-label="Weekly planner" tabindex="0">${columns}</div>`;
+}
+function addBoardTask(input) {
+  const title = input.value.trim(), k = input.dataset.c;
+  if (!title) return input.focus();
+  bcat = +$("bcat").value;
+  bl(k).push({ id: S.id++, t: title, c: bcat, d: false });
+  input.value = "";
+  save();
+  render();
+  document.querySelector(`.bin[data-c="${k}"]`)?.focus();
 }
 function vMonth() {
   const body = mv == "cal" ? mCal() : mBoard(),
@@ -234,28 +250,31 @@ function vMonth() {
 }
 function vHabits() {
   const o = hmo();
-  const rows = S.habits
-    .map((h) => {
-      let dots = "";
-      for (let d = 1; d <= o.n; d++) {
-        const k = o.y + "-" + pad(o.m) + "-" + pad(d),
-          on = S.hab[h.id + "|" + k];
-        const scheduled = hSch(h, k),
-          label = esc(h.n) + ", " + MON[o.m - 1] + " " + d;
-        const status = on ? "Done" : !scheduled ? "Not scheduled" : k > TODAY ? "Upcoming" : "Not done";
-        dots += `<button class="hdot trackDot ${on ? "on" : ""} ${k == TODAY ? "now" : ""}" data-a="hb" data-h="${h.id}" data-k="${k}" ${k > TODAY || !scheduled ? "disabled" : ""} aria-pressed="${!!on}" aria-label="${label}" title="${label} · ${status}"><span>${d}</span></button>`;
-      }
-      return `<div class="hrow" style="--hc:${hcol(h)}"><div class="hm">${hmH(h)}</div><div class="hg" style="--n:${o.n}">${dots}</div><button class="x" data-a="dh" data-h="${h.id}" aria-label="Delete habit" title="Delete habit">${XI}</button></div>`;
-    })
-    .join("");
-  return `<div class="hd"><div><h1>Habits</h1><span>${MON[o.m - 1]} ${o.y}</span></div><div class="nav"><button data-a="mp" aria-label="Previous month">${CL}</button><button data-a="mn" aria-label="Next month">${CR}</button></div><button class="primary" id="hi" data-do="newHabit">${ic("plus")}Add habit</button></div>
- <div class="stats s3" id="hsum">${hsumH()}</div><div class="radw" id="rad">${radH()}</div><div class="card hl">${rows || '<p class="mu">No habits yet. Use Add habit to set up your first routine.</p>'}</div>`;
+  if (!S.habits.some((h) => h.id == hsel)) hsel = S.habits[0]?.id ?? null;
+  const header = `<div class="hd"><h1>Habits</h1><div class="nav"><button data-a="mp" aria-label="Previous month">${CL}</button><span>${MON[o.m - 1]} ${o.y}</span><button data-a="mn" aria-label="Next month">${CR}</button></div><button class="primary" id="hi" data-do="newHabit">${ic("plus")}Add habit</button></div>`;
+  if (!S.habits.length)
+    return header + `<section class="card habits-empty">${ic("habits")}<h2>Start with one habit</h2><p>Choose the days you want to practice. Each check-in updates your consistency chart.</p><button class="primary" data-do="newHabit">${ic("plus")}Add your first habit</button></section>`;
+  const rows = S.habits.map((h) => {
+    let dots = "";
+    for (let d = 1; d <= o.n; d++) {
+      const k = ym + "-" + pad(d),
+        on = S.hab[h.id + "|" + k],
+        scheduled = hSch(h, k),
+        label = esc(h.n) + ", " + MON[o.m - 1] + " " + d,
+        status = on ? "Done" : !scheduled ? "Not scheduled" : k > TODAY ? "Upcoming" : "Not done";
+      dots += `<button class="hdot trackDot ${on ? "on" : ""} ${k == TODAY ? "now" : ""} ${scheduled ? "" : "off"}" data-a="hb" data-h="${h.id}" data-k="${k}" ${k > TODAY || !scheduled ? "disabled" : ""} aria-pressed="${!!on}" aria-label="${label}" title="${label} · ${status}"><span>${d}</span></button>`;
+    }
+    return `<div class="hrow" style="--hc:${hcol(h)}"><div class="hm">${hmH(h)}</div><div class="hg" style="--n:${o.n}">${dots}</div><button class="x" data-a="dh" data-h="${h.id}" aria-label="Delete ${esc(h.n)}" title="Delete habit">${XI}</button></div>`;
+  }).join("");
+  return header + `<div id="hsum">${hsumH()}</div><section class="card radw" id="rad">${radH()}</section>
+  <section class="card hl"><div class="pair"><h2>Monthly tracker</h2><span class="mu">${MON[o.m - 1]} ${o.y}</span></div>${rows}</section>`;
 }
 let lv = "";
 function render() {
   const quickDraft = $("quickTitle")?.dataset.k === day ? $("quickTitle").value : "",
     previous = document.activeElement?.dataset;
   const activeKey = previous?.a ?? previous?.do;
+  const boardDrafts = Array.from(document.querySelectorAll(".bin"), el => [el.dataset.c, el.value]);
   const board = document.querySelector(".board"),
     scrollBoard = board?.scrollLeft;
   side();
@@ -285,10 +304,15 @@ function render() {
                 : vHabits()) +
     "</div>";
   if (view === "goals") initGoalCalendar();
+  if (view === "insights") initInsightTrend();
   if ($("quickTitle") && quickDraft && $("quickTitle").dataset.k === day)
     $("quickTitle").value = quickDraft;
   if (board && document.querySelector(".board"))
     document.querySelector(".board").scrollLeft = scrollBoard;
+  for (const [k, title] of boardDrafts) {
+    const input = document.querySelector(`.bin[data-c="${k}"]`);
+    if (input) input.value = title;
+  }
   if (activeKey && previous && !document.querySelector("dialog[open]")) {
     const match = Array.from(document.querySelectorAll("[data-a],[data-do]")).find((el) =>
       Object.keys(previous).every((k) => previous[k] === el.dataset[k]),
@@ -301,14 +325,7 @@ function render() {
     tw1.scrollTop = tws != null && tlk == k ? tws : +tw1.dataset.auto;
     tlk = k;
   }
-  const q = document.querySelector(".sc");
-  if (q)
-    q.scrollLeft = fresh
-      ? Math.max(
-          0,
-          q.scrollWidth * Math.min(1, (parse(TODAY) - new Date(sy, 0, 1)) / 31536e6) - q.clientWidth / 2,
-        )
-      : x;
+  if (view === "sleep") initSleepMap(x, fresh);
 }
 function shift(k, v) {
   const d = parse(k);
@@ -376,17 +393,8 @@ document.addEventListener("click", (e) => {
       t._s = null;
     }
     t.className = "";
-  } else if (a == "sd") {
-    sel = D.k;
-    if (S.sleep && S.sleep[sel] != null) sh = S.sleep[sel];
-  } else if (a == "sdp" || a == "sdn") {
-    const n = shift(sel, a == "sdp" ? -1 : 1);
-    if (n <= TODAY) {
-      sel = n;
-      sy = +n.slice(0, 4);
-      sMo = n.slice(0, 7);
-      if (S.sleep && S.sleep[sel] != null) sh = S.sleep[sel];
-    }
+  } else if (a == "sd" || a == "sdp" || a == "sdn") {
+    selectNight(a === "sd" ? D.k : shift(sel, a === "sdp" ? -1 : 1));
   } else if (a == "sm") sh = Math.max(0, sh - 0.5);
   else if (a == "sp") sh = Math.min(24, sh + 0.5);
   else if (a == "ss") {
@@ -465,17 +473,10 @@ document.addEventListener("click", (e) => {
     bdel(D.c, D.i);
     toast("Task deleted", sn);
   } else if (a == "bm") bmove(D.c, D.i, D.to);
-  else if (a == "hsel") {
-    hsel = +D.h;
-    $("rad").innerHTML = radH();
-    return;
-  } else if (a == "hr") {
-    hr = D.v;
-    $("rad").innerHTML = radH();
-    return;
-  } else if (a == "hfocus") {
-    const i = $("hi");
-    if (i) i.click();
+  else if (a == "hsel" || a == "hr") {
+    if (a === "hsel") hsel = +D.h;
+    else hr = D.v;
+    refreshRadar(b);
     return;
   } else if (a == "hdt") {
     const k = D.h + "|" + TODAY;
@@ -607,103 +608,149 @@ let sel = TODAY,
   sy = +TODAY.slice(0, 4),
   sm = "year",
   sMo = TODAY.slice(0, 7);
-const LEG = () =>
-  `<div class="lg"><span>Hours slept</span>${[
-    ["< 6 h", 0],
-    ["6 h", 1],
-    ["7 h", 2],
-    ["8 h", 3],
-    ["9+ h", 4],
-  ]
-    .map((x) => `<i style="background:${SC[x[1]]}"></i>${x[0]}`)
-    .join("")}</div>`;
+const sleepBins = ["&lt; 6 h", "6–&lt;7 h", "7–&lt;8 h", "8–&lt;9 h", "9+ h"];
+const sleepAverage = hours =>
+  hours.length ? fd(Math.round(hours.reduce((a, b) => a + b, 0) * 60 / hours.length)) : "—";
+function nightLabel(k, hours) {
+  const d = parse(k);
+  const date = DOW[(d.getDay() + 6) % 7] + ", " + MON[d.getMonth()].slice(0, 3) + " " +
+    d.getDate() + (k.slice(0, 4) === TODAY.slice(0, 4) ? "" : ", " + d.getFullYear());
+  const time = S.sleepT?.[k];
+  const range = time?.b && time?.w ? ` · ${esc(time.b)} – ${esc(time.w)}` : "";
+  return date + " · " + (hours == null ? (k > TODAY ? "Upcoming" : "Not logged") : hours + " h" + range);
+}
+
+function nightButton(k, h, type, content = "") {
+  const selected = k === sel;
+  return `<button class="${type}${h != null ? " f" : ""}${selected ? " sel" : ""}"
+    data-a="sd" data-k="${k}" data-chart="${type.split(" ")[0]}"
+    ${k > TODAY ? "disabled" : ""} tabindex="${selected || type === "week-night" ? 0 : -1}"
+    aria-pressed="${selected}" aria-label="${nightLabel(k, h)}"
+    ${h != null ? 'style="--dot:' + SC[sq(h)] + '"' : ""}>${content}</button>`;
+}
+
+function sleepHistory(keys, SL, first) {
+  if (sm === "month") {
+    const ceiling = Math.max(12, ...keys.map(k => SL[k] || 0));
+    return `<div class="sc"><div class="bars">${keys.map((k, i) => {
+      const day = i + 1, h = SL[k];
+      const bar = `<u style="height:${h == null ? "3px" : Math.max(1, h / ceiling * 80) + "%"}"></u>
+        <small>${day === 1 || day % 5 === 0 || k === sel ? day : ""}</small>`;
+      return nightButton(k, h, "bc", bar);
+    }).join("")}</div></div>`;
+  }
+  const offset = (first.getDay() + 6) % 7,
+    weeks = Math.ceil((offset + keys.length) / 7);
+  const months = MON.map((name, i) => {
+    const days = Math.round((new Date(sy, i, 1) - first) / 864e5);
+    return `<span style="left:${Math.floor((days + offset) / 7) / weeks * 100}%">${name.slice(0, 3)}</span>`;
+  }).join("");
+  const dots = "<i></i>".repeat(offset) + keys.map(k => nightButton(k, SL[k], "sd trackDot")).join("");
+  return `<div class="sleepMap"><div class="weekLabels" aria-hidden="true">${DOW.map((d, i) => `<span>${i % 2 ? "" : d}</span>`).join("")}</div>
+    <div class="sc"><div class="sy" style="--w:${weeks}"><div class="sl">${months}</div><div class="sg">${dots}</div></div></div></div>`;
+}
+
+function initSleepMap(scroll, fresh) {
+  const chart = document.querySelector(".slp .sc"),
+    panel = chart.closest(".slp"),
+    tip = $("nightTip"),
+    active = chart.querySelector(".sel") || chart.querySelector("button:enabled");
+  if (active) active.tabIndex = 0;
+  function hide() {
+    tip.hidden = true;
+  }
+  function preview(el) {
+    if (!el?.matches("button[data-chart]:enabled")) return;
+    tip.textContent = el.getAttribute("aria-label");
+    tip.hidden = false;
+    const r = el.getBoundingClientRect(), p = panel.getBoundingClientRect(),
+      x = r.left - p.left + r.width / 2 - tip.offsetWidth / 2;
+    tip.style.left = Math.min(Math.max(5, x), p.width - tip.offsetWidth - 6) + "px";
+    tip.style.top = (r.top < tip.offsetHeight + 12 ? r.bottom - p.top + 6 : r.top - p.top - tip.offsetHeight - 6) + "px";
+  }
+  chart.onpointerover = event => {
+    if (event.pointerType !== "touch") preview(event.target.closest("button"));
+  };
+  chart.onpointerout = chart.onfocusout = hide;
+  chart.onfocusin = event => {
+    if (event.target.matches(":focus-visible")) preview(event.target);
+  };
+  chart.onkeydown = event => { if (event.key === "Escape") hide(); };
+  chart.scrollLeft = fresh ? 0 : scroll;
+  if (active && (fresh || active.classList.contains("sel"))) {
+    const box = chart.getBoundingClientRect(), rect = active.getBoundingClientRect();
+    if (fresh || rect.left < box.left + 2 || rect.right > box.right - 2)
+      chart.scrollLeft += rect.left - box.left - (chart.clientWidth - rect.width) / 2;
+  }
+  if (document.activeElement === active && active.matches(":focus-visible")) preview(active);
+}
+
+function sleepWeek(SL) {
+  const days = Array.from({ length: 7 }, (_, i) => shift(TODAY, i - 6));
+  const hours = days.map(k => SL[k]).filter(h => h != null);
+  const ceiling = Math.max(10, ...hours);
+  return `<section class="card sleep-week"><h2>Last 7 nights</h2>
+    <div class="night-average">${hours.length
+      ? `<b>${sleepAverage(hours)}</b>Average · ${hours.length} of 7 logged`
+      : "Select a day below to log sleep and start your weekly trend."}</div>
+    <div class="week-plot">${days.map(k => {
+      const h = SL[k], d = parse(k);
+      return nightButton(k, h, "week-night", `<span>${h != null ? h : "–"}</span>
+        <i style="height:${h == null ? "3px" : Math.max(1, h / ceiling * 65) + "%"}"></i>
+        <small>${DOW[(d.getDay() + 6) % 7]}</small>`);
+    }).join("")}</div></section>`;
+}
+
+function sleepEditor(SL) {
+  const d = parse(sel), isToday = sel === TODAY, has = SL[sel] != null;
+  const date = `${DOW[(d.getDay() + 6) % 7]}, ${MON[d.getMonth()].slice(0, 3)} ${d.getDate()}${d.getFullYear() == TODAY.slice(0,4) ? "" : ", " + d.getFullYear()}`;
+  return `<section class="card sleep-editor">
+    <div class="pair"><h2>${has ? "Edit sleep" : "Log sleep"}</h2>${isToday ? "" : '<button class="link" data-a="stt" data-origin="editor">Back to today</button>'}</div>
+    <div class="night-choice"><button data-a="sdp" aria-label="Previous night">${CL}</button><b>${date}</b><button data-a="sdn" aria-label="Next night" ${isToday ? "disabled" : ""}>${CR}</button></div>
+    <div class="night-step"><button data-a="sm" aria-label="Subtract 30 minutes" ${sh <= 0 ? "disabled" : ""}>${ic("minus")}</button><b aria-live="polite">${fd(Math.round(sh * 60))}</b>
+      <button data-a="sp" aria-label="Add 30 minutes" ${sh >= 24 ? "disabled" : ""}>${ic("plus")}</button></div>
+    <div class="night-presets">${[5, 6, 7, 8, 9].map(v => `<button aria-pressed="${sh == v}" data-a="sq" data-v="${v}">${v} h</button>`).join("")}</div>
+    <div class="night-actions"><button class="primary" data-a="ss">${has ? "Update sleep" : "Save sleep"}</button>
+      ${has ? '<button class="link danger" data-a="sx">Delete entry</button>' : ""}</div></section>`;
+}
+
 function vSleep() {
   const SL = S.sleep || {};
-  let cnt = 0,
-    sum = 0,
-    good = 0,
-    card = "",
-    dist = [0, 0, 0, 0, 0],
-    ttl = "";
-  const T = (h) => {
-    if (h != null) {
-      cnt++;
-      sum += h;
-      if (h >= 7) good++;
-      dist[sq(h)]++;
-    }
-  };
-  if (sm == "year") {
-    const Y = sy,
-      off = (new Date(Y, 0, 1).getDay() + 6) % 7,
-      nd = Math.round((new Date(Y + 1, 0, 1) - new Date(Y, 0, 1)) / 864e5),
-      wk = Math.ceil((off + nd) / 7);
-    ttl = Y;
-    let dots = "<i></i>".repeat(off),
-      lab = "";
-    for (let d = 0; d < nd; d++) {
-      const dt = new Date(Y, 0, 1 + d),
-        k = iso(dt),
-        h = SL[k];
-      if (dt.getDate() == 1)
-        lab += `<span style="left:${((Math.floor((off + d) / 7) / wk) * 100).toFixed(3)}%">${MON[dt.getMonth()].slice(0, 3)}</span>`;
-      T(h);
-      const label =
-        DOW[(dt.getDay() + 6) % 7] +
-        ", " +
-        MON[dt.getMonth()] +
-        " " +
-        dt.getDate() +
-        " · " +
-        (h != null ? h + " h" : k > TODAY ? "Upcoming" : "Not logged");
-      dots += `<button class="sd trackDot ${h != null ? "f" : ""} ${k == sel ? "sel" : ""}" data-a="sd" data-k="${k}" ${k > TODAY ? "disabled" : ""} aria-pressed="${k == sel}" aria-label="${label}" ${h != null ? 'style="--dot:' + SC[sq(h)] + '"' : ""} title="${label}"></button>`;
-    }
-    card = `<div class="slp"><div class="sh"><b>${Y}</b><span>${cnt} ${nw(cnt)}</span></div>
-      <div class="sleepMap"><div class="weekLabels" aria-hidden="true">${DOW.map((d, i) => `<span>${i % 2 ? "" : d}</span>`).join("")}</div>
-      <div class="sc"><div class="sy" style="--w:${wk}"><div class="sl">${lab}</div><div class="sg">${dots}</div></div></div></div>${selLine(SL)}${LEG()}</div>`;
-  } else {
-    const [y, m] = sMo.split("-").map(Number),
-      n = new Date(y, m, 0).getDate();
-    let bars = "";
-    ttl = MON[m - 1] + " " + y;
-    for (let d = 1; d <= n; d++) {
-      const k = y + "-" + pad(m) + "-" + pad(d),
-        h = SL[k];
-      T(h);
-      bars += `<button class="bc ${k == sel ? "sel" : ""}" data-a="sd" data-k="${k}" ${k > TODAY ? "disabled" : ""} aria-pressed="${k == sel}" title="${k}${h != null ? ": " + h + " h" : ""}"><u style="${h != null ? "height:" + Math.round((Math.min(h, 12) / 12) * 82) + "%;background:" + SC[sq(h)] : "height:3px;background:var(--bd)"}"></u><small>${d == 1 || d % 5 == 0 ? d : ""}</small></button>`;
-    }
-    card = `<div class="slp"><div class="sh"><b class="m">${ttl}</b><span>${cnt} ${nw(cnt)}</span></div><div class="bars">${bars}</div>${selLine(SL)}${LEG()}</div>`;
+  const [year, month] = sMo.split("-").map(Number);
+  const first = sm === "year" ? new Date(sy, 0, 1) : new Date(year, month - 1, 1);
+  const end = sm === "year" ? new Date(sy + 1, 0, 1) : new Date(year, month, 1);
+  const title = sm === "year" ? sy : MON[month - 1] + " " + year;
+  const keys = Array.from({ length: Math.round((end - first) / 864e5) }, (_, i) =>
+    iso(new Date(first.getFullYear(), first.getMonth(), i + 1)));
+  const hours = keys.map(k => SL[k]).filter(h => h != null);
+  const count = hours.length, dist = [0, 0, 0, 0, 0];
+  for (const h of hours) dist[sq(h)]++;
+  let streak = 0, k = SL[TODAY] >= 7 ? TODAY : shift(TODAY, -1);
+  while (SL[k] >= 7) {
+    streak++;
+    k = shift(k, -1);
   }
-  let w = 0,
-    wn = 0,
-    sk = 0;
-  for (let i = 0; i < 7; i++) {
-    const h = SL[shift(TODAY, -i)];
-    if (h != null) {
-      w += h;
-      wn++;
-    }
-  }
-  {
-    let d = TODAY;
-    if (!(SL[d] >= 7)) d = shift(d, -1);
-    while (SL[d] >= 7) {
-      sk++;
-      d = shift(d, -1);
-    }
-  }
-  const d = parse(sel),
-    has = SL[sel] != null,
-    isT = sel == TODAY,
-    DL = ["< 6 h", "6 h", "7 h", "8 h", "9+ h"];
-  return `<div class="hd"><div><span class="mu">Sleep tracker</span><h1>Sleep</h1></div><div class="nav"><button class="${sm == "year" ? "on" : ""}" data-a="sv" data-v="year">Year</button><button class="${sm == "month" ? "on" : ""}" data-a="sv" data-v="month">Month</button><button data-a="yp" aria-label="Previous">${CL}</button><button data-a="stt">Today</button><button data-a="yn" aria-label="Next">${CR}</button></div></div>
- ${card}
- <div class="stats"><div class="card"><span class="mu">Average sleep</span><b>${cnt ? (sum / cnt).toFixed(1) + " h" : "—"}</b></div><div class="card"><span class="mu">Last 7 nights</span><b>${wn ? (w / wn).toFixed(1) + " h" : "—"}</b></div><div class="card"><span class="mu">Nights 7+ h</span><b>${good}</b></div><div class="card"><span class="mu">7+ h streak</span><b>${sk} d</b></div></div>
- <div class="two"><div class="card"><h3>${isT ? "Today" : "Selected night"}</h3><div class="stp"><button data-a="sdp" aria-label="Previous night">${CL}</button><span class="dl">${DF[(d.getDay() + 6) % 7]}, ${MON[d.getMonth()]} ${d.getDate()}</span><button data-a="sdn" aria-label="Next night" ${isT ? "disabled" : ""}>${CR}</button>${isT ? "" : '<button class="chip pri" data-a="stt">Back to today</button>'}</div>
- <div class="stp"><button data-a="sm" aria-label="Less">−</button><b>${sh} h</b><button data-a="sp" aria-label="More">+</button><span class="ql"><i style="background:${SC[sq(sh)]}"></i>${QL[sq(sh)]}</span></div>
- <div class="chips">${[5, 6, 7, 8, 9].map((v) => `<button class="chip ${sh == v ? "pri" : ""}" data-a="sq" data-v="${v}">${v} h</button>`).join("")}</div>
- <div class="stp"><button class="chip pri" data-a="ss">${has ? "Update" : "Save"}</button>${has ? '<button class="chip" data-a="sx">Delete entry</button>' : ""}</div></div>
- <div class="card"><h3>Distribution, ${ttl}</h3>${DL.map((l, i) => `<div class="br"><span>${l}</span><div class="meter"><u style="width:${cnt ? (dist[i] / cnt) * 100 : 0}%;background:${SC[i]}"></u></div><span>${dist[i]}</span></div>`).join("")}</div></div>`;
+  return `<div class="hd"><div><h1>Sleep</h1></div>
+    <div class="nav"><button aria-pressed="${sm === "year"}" class="${sm === "year" ? "on" : ""}" data-a="sv" data-v="year">Year</button>
+    <button aria-pressed="${sm === "month"}" class="${sm === "month" ? "on" : ""}" data-a="sv" data-v="month">Month</button>
+    <button data-a="yp" aria-label="Previous ${sm}">${CL}</button><button data-a="stt">Today</button><button data-a="yn" aria-label="Next ${sm}">${CR}</button></div></div>
+    <section class="slp"><div class="sleep-metrics">
+      <div class="sleep-period">${ic("sleep")}<h2>${title}</h2><span>${count} ${nw(count)} logged</span></div>
+      <div><span>Average sleep</span><b>${sleepAverage(hours)}</b></div>
+      <div><span>Nights ≥ 7 h</span><b>${count ? `${hours.filter(h => h >= 7).length}<small> / ${count}</small>` : "—"}</b></div>
+      <div><span title="Current streak of nights with at least 7 hours of sleep">7+ h streak</span><b>${streak}<small> ${nw(streak)}</small></b></div></div>
+      ${sleepHistory(keys, SL, first)}
+      <div id="nightTip" aria-hidden="true" hidden></div>
+      <div class="sleep-key">${keys.includes(sel) ? selLine(SL) :
+        `<div class="sline">${first > parse(TODAY) ? "Upcoming nights" : "Select a night to view or log sleep."}</div>`}
+      <div class="lg" aria-label="Hours slept">${sleepBins.map((l,i) => `<span><i style="background:${SC[i]}"></i>${l}</span>`).join("")}</div></div>
+    </section>
+    <div class="sleep-tools">${sleepEditor(SL)}${sleepWeek(SL)}
+      <section class="card sleep-dist"><h2>Distribution</h2><span>${title} · ${count} ${nw(count)}</span>
+        ${dist.map((value,i) => `<div class="night-band"><span>${sleepBins[i]}</span>
+          <div class="meter"><u style="width:${count ? value / count * 100 : 0}%;background:${SC[i]}"></u></div><b>${value}</b></div>`).join("")}
+      </section>
+    </div>`;
 }
 
 function ensure(k) {
@@ -748,41 +795,67 @@ function confetti() {
   document.body.appendChild(w);
   setTimeout(() => w.remove(), 1900);
 }
+// Only tasks the user created or kept belong in their activity record.
+function insightTasks(k) {
+  return (S.tasks[k] || []).filter((t) => !t.sample);
+}
+
+function insightDay(k) {
+  const tasks = insightTasks(k),
+    total = tasks.length,
+    done = tasks.filter((t) => t.d).length;
+  return { k, tasks, total, done, rate: total ? done / total : null };
+}
+
 function vInsights() {
-  const SL = S.sleep || {},
-    lo = [],
-    hi = [];
-  Object.keys(S.tasks).forEach((k) => {
-    const p = pct(k),
-      h = SL[k];
-    if (p != null && h != null) (h >= 7 ? hi : lo).push(p);
-  });
-  const av = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 100) : null),
-    a1 = av(lo),
-    a2 = av(hi),
-    ok = lo.length >= 3 && hi.length >= 3;
-  let done = 0,
-    tot = 0,
-    bd = null;
-  for (let i = 0; i < 7; i++) {
-    const k = shift(TODAY, -i),
-      p = pct(k);
-    (S.tasks[k] || []).forEach((t) => {
-      tot++;
-      if (t.d) done++;
-    });
-    if (p != null && (!bd || p > bd[1])) bd = [k, p];
+  const month = MON[+ym.slice(5) - 1] + " " + ym.slice(0, 4);
+  const recent = Array.from({ length: 7 }, (_, i) => insightDay(shift(TODAY, -i)));
+  const total = recent.reduce((n, d) => n + d.total, 0);
+  const done = recent.reduce((n, d) => n + d.done, 0);
+  const best = recent.filter((d) => d.total).sort((a, b) => b.rate - a.rate)[0];
+  const bestDay = best && MON[parse(best.k).getMonth()].slice(0, 3) + " " + parse(best.k).getDate();
+  return `<header class="hd"><h1>Insights</h1><div class="nav ins-nav">
+    <button data-a="mp" aria-label="Previous month">${CL}</button>
+    <strong aria-live="polite">${month}</strong>
+    <button data-a="mn" aria-label="Next month">${CR}</button>
+  </div></header>
+  <div class="insights">
+    ${insMonth()}
+    <section class="card ins-recent">
+      <h2>Last 7 days</h2>
+      ${total ? `<dl>
+        <div><dt>Tasks done</dt><dd>${done}<small> / ${total}</small></dd></div>
+        <div><dt>Current streak</dt><dd>${streakN()}<small> d</small></dd></div>
+        <div><dt>Best day</dt><dd>${bestDay}<small> · ${Math.round(best.rate * 100)}%</small></dd></div>
+      </dl>
+      <p>Each day with at least 70% of tasks complete counts toward the streak.</p>`
+      : `<p>No tasks in the last seven days. Plan a task on Today to start tracking your week.</p>`}
+    </section>
+    ${insSleep()}
+  </div>`;
+}
+
+function insSleep() {
+  const short = [], long = [];
+  for (const [k, h] of Object.entries(S.sleep || {})) {
+    if (k > TODAY || h == null) continue;
+    const rate = pct(k);
+    if (rate != null) (h >= 7 ? long : short).push(rate);
   }
-  const bar = (l, v, c) =>
-    `<div class="br"><span>${l}</span><div class="meter"><u style="width:${v || 0}%;background:${c}"></u></div><span>${v == null ? "—" : v + "%"}</span></div>`;
-  const msg = ok
-    ? a2 >= a1
-      ? `On days you slept 7+ hours you finished ${a2 - a1} points more of your tasks.`
-      : `You finish more on shorter-sleep days (${a1 - a2} points). Keep logging to see if it holds.`
-    : "Log sleep and tasks for a few days (3+ nights under and over 7 h) and the comparison appears here.";
-  return `<div class="hd"><div><span class="mu">Patterns in your data</span><h1>Insights</h1><span>${MON[+ym.slice(5) - 1]} ${ym.slice(0, 4)}</span></div><div class="nav"><button data-a="mp" aria-label="Previous month">${CL}</button><button data-a="mn" aria-label="Next month">${CR}</button></div></div>
- <div class="two"><div class="card"><h3>Sleep vs productivity</h3>${ok ? bar("< 7 h", a1, SC[0]) + bar("7+ h", a2, SC[2]) : ""}<p class="mu">${msg}</p></div>
- <div class="card"><h3>Last 7 days</h3><div class="insStats"><div class="card"><span class="mu">Done</span><b>${done}/${tot}</b></div><div class="card"><span class="mu">Streak</span><b>${streakN()} d</b></div></div><p class="mu">${bd ? "Best day: " + MON[+bd[0].slice(5, 7) - 1].slice(0, 3) + " " + +bd[0].slice(8) + " (" + Math.round(bd[1] * 100) + "%)" : "No tasks logged yet."}</p></div></div>${insMonth()}`;
+  const ready = short.length >= 3 && long.length >= 3;
+  const row = (label, values, color) => {
+    const n = values.length;
+    const average = ready ? Math.round(values.reduce((a, b) => a + b, 0) / n * 100) : null;
+    return `<div class="ins-pair"><span>${label}</span>
+      <small>${n} ${n === 1 ? "day" : "days"}</small>
+      ${ready ? `<div class="meter"><u style="width:${average}%;background:var(${color})"></u></div><b>${average}%</b>` : ""}
+    </div>`;
+  };
+  return `<section class="card ins-sleep">
+    <div class="ins-title"><h2>Sleep &amp; task completion</h2><span>All time</span></div>
+    ${row("Under 7 h", short, "--k1")}${row("7 h or more", long, "--mint")}
+    <p>${ready ? "Average daily completion on days with both records. These differences don’t establish cause and effect." : "A comparison needs at least three days in each group with both sleep and tasks logged."}</p>
+  </section>`;
 }
 
 if ("serviceWorker" in navigator && location.protocol != "file:")
@@ -806,28 +879,129 @@ const hSch = (h, k) =>
   sMin = (t) => (t && t.b && t.w && t.b != t.w ? (((mn(t.w) - mn(t.b)) % 1440) + 1440) % 1440 : null);
 const hcol = () => "var(--ac)";
 function insMonth() {
-  const [y, m] = ym.split("-").map(Number),
-    off = (new Date(y, m - 1, 1).getDay() + 6) % 7,
-    n = new Date(y, m, 0).getDate(),
-    wk = [],
-    cat = [0, 0, 0, 0],
-    ct = [0, 0, 0, 0];
-  for (let d = 1; d <= n; d++) {
-    const L = S.tasks[y + "-" + pad(m) + "-" + pad(d)] || [],
-      w = Math.floor((off + d - 1) / 7);
-    wk[w] = wk[w] || [0, 0];
-    L.forEach((t) => {
-      wk[w][1]++;
-      ct[t.c]++;
-      if (t.d) {
-        wk[w][0]++;
-        cat[t.c]++;
-      }
-    });
+  const [year, month] = ym.split("-").map(Number);
+  const n = new Date(year, month, 0).getDate();
+  const days = Array.from({ length: n }, (_, i) => insightDay(ym + "-" + pad(i + 1)));
+  const total = days.reduce((x, d) => x + d.total, 0);
+  if (!total) {
+    const starter = days.find(({ k }) => S.tasks[k]?.some(t => t.sample));
+    return `<section class="card ins-empty">
+      ${ic("stats")}
+      <h2>No tasks recorded for ${MON[month - 1]}</h2>
+      <p>${starter ? "Keep the starter plan or add your own tasks on Today to include them here." : "Add tasks to see completion trends, weekly totals and category breakdowns."}</p>
+      <button class="primary" data-a="go" data-k="${starter ? starter.k : ym === TODAY.slice(0,7) ? TODAY : ym + "-01"}">${starter ? "Review starter plan" : "Plan a day"} ${CR}</button>
+    </section>`;
   }
-  const bar = (l, a, b) =>
-    `<div class="br"><span>${l}</span><div class="meter"><u style="width:${b ? (a / b) * 100 : 0}%"></u></div><span>${a}/${b}</span></div>`;
-  return `<div class="two" style="margin-top:16px"><div class="card"><h3>By week, ${MON[m - 1]}</h3>${wk.map((w, i) => bar("Week " + (i + 1), w[0], w[1])).join("")}</div><div class="card"><h3>By category, ${MON[m - 1]}</h3>${CATS.map((c, i) => bar('<i class="kd k' + i + '"></i>' + c[0], cat[i], ct[i])).join("")}</div></div>`;
+
+  const done = days.reduce((x, d) => x + d.done, 0);
+  const upcoming = days.reduce((x, d) => x + (d.k > TODAY ? d.total : 0), 0);
+  const rate = Math.round(done / total * 100);
+  const weeks = [], cats = CATS.map(() => ({ total: 0, done: 0 }));
+  days.forEach((d, i) => {
+    if (!i || parse(d.k).getDay() === 1) weeks.push({ start: i + 1, done: 0, total: 0 });
+    const w = weeks[weeks.length - 1];
+    w.end = i + 1;
+    w.done += d.done;
+    w.total += d.total;
+    d.tasks.forEach(t => {
+      cats[t.c].total++;
+      if (t.d) cats[t.c].done++;
+    });
+  });
+  const max = Math.max(...weeks.map(w => w.total));
+  const name = MON[month - 1];
+  return `<section class="card ins-main">
+    <div class="ins-total">
+      <h2>${name} completion</h2>
+      <div class="ins-dial">
+        <svg viewBox="0 0 140 140" aria-hidden="true"><circle r="62" cx="70" cy="70"/><circle r="62" cx="70" cy="70" pathLength="100" stroke-dasharray="${100 * done / total} 100" stroke-linecap="${done ? "round" : "butt"}"/></svg>
+        <strong>${rate}%</strong>
+      </div>
+      <div><b>${done} of ${total}</b> ${total === 1 ? "task" : "tasks"} done${upcoming ? `<small>${upcoming} scheduled after today</small>` : ""}</div>
+    </div>
+    ${insTrend(days.filter(d => d.k <= TODAY && d.total), n, name)}
+  </section>
+  <section class="card ins-weeks">
+    <div class="ins-title"><h2>By week</h2><span>${name}</span></div>
+    <div class="ins-columns">${weeks.map(w => `<div>
+      <b>${w.total ? `${w.done}<small> / ${w.total}</small>` : "—"}</b>
+      <div class="ins-column"><div style="height:${w.total / max * 100}%"><i style="height:${w.total ? w.done / w.total * 100 : 0}%"></i></div></div>
+      <span>${w.start}${w.start === w.end ? "" : "–" + w.end}</span>
+    </div>`).join("")}</div>
+    <div class="ins-key"><span>Completed</span><span>Remaining</span></div>
+  </section>
+  <section class="card ins-cats">
+    <div class="ins-title"><h2>By category</h2><span>Done / planned</span></div>
+    ${cats.map(({ done, total }, i) => `<div class="ins-category k${i}">
+      <span>${CATS[i][0]}</span>
+      <div class="meter"><u style="background:var(--kc);width:${total ? done / total * 100 : 0}%"></u></div>
+      <b>${total ? `${done}<small> / ${total}</small>` : "—"}</b>
+    </div>`).join("")}
+  </section>`;
+}
+
+// Broken lines keep days with no tasks distinct from days with zero completed.
+function insTrend(days, n, month) {
+  if (days.length < 2)
+    return `<div class="ins-trend ins-wait"><h2>Daily trend</h2>
+      <p>${days.length ? "Add tasks on a second day to compare daily completion." : "Your trend will appear after two days with tasks. Future plans are excluded."}</p></div>`;
+  const paths = [];
+  days.forEach((d, i) => {
+    d.day = parse(d.k).getDate();
+    d.x = (d.day - 1) * 100 / (n - 1);
+    const join = i && d.day === days[i - 1].day + 1;
+    paths.push(`${join ? "L" : "M"}${d.x} ${100 - d.rate * 100}`);
+  });
+  const recent = days[days.length - 1];
+  const label = d => `${month.slice(0, 3)} ${d.day} · ${d.done} of ${d.total} done · ${Math.round(d.rate * 100)}%`;
+  return `<div class="ins-trend">
+    <div class="ins-title"><h2>Daily trend</h2><span>${days.length} days with tasks</span></div>
+    <div class="ins-plot" role="group" aria-label="Daily task completion. Use left and right arrows to explore dates.">
+      ${[100, 75, 50, 25, 0].map(v => `<div class="ins-grid" style="bottom:${v}%"><small>${v}%</small></div>`).join("")}
+      ${[1, 6, 11, 16, 21, n].map(d => `<small class="ins-tick" style="left:${(d - 1) / (n - 1) * 100}%">${d}</small>`).join("")}
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${paths.join(" ")}" vector-effect="non-scaling-stroke"/></svg>
+      ${days.map(d => `<button class="ins-point" style="left:${d.x}%;--rate:${100 * d.rate}%" aria-label="${label(d)}" aria-pressed="${d === recent}" tabindex="${d === recent ? 0 : -1}"></button>`).join("")}
+    </div>
+    <div class="ins-readout">
+      <div class="ins-caption">${label(recent)}</div>
+      <div>
+        <button aria-label="Previous day with tasks">${CL}</button>
+        <button aria-label="Next day with tasks" disabled>${CR}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function initInsightTrend() {
+  const points = Array.from(document.querySelectorAll(".ins-point"));
+  if (!points.length) return;
+  const caption = document.querySelector(".ins-caption");
+  const [prev, next] = document.querySelectorAll(".ins-readout button");
+  let current = points.length - 1;
+  function select(point) {
+    current = points.indexOf(point);
+    prev.disabled = current === 0;
+    next.disabled = current === points.length - 1;
+    for (const p of points) {
+      p.tabIndex = p === point ? 0 : -1;
+      p.setAttribute("aria-pressed", String(p === point));
+    }
+    caption.textContent = point.getAttribute("aria-label");
+  }
+  prev.onclick = () => select(points[current - 1]);
+  next.onclick = () => select(points[current + 1]);
+  points.forEach((point, i) => {
+    point.onclick = point.onfocus = () => select(point);
+    point.onpointerenter = e => {
+      if (e.pointerType === "mouse" && !points.includes(document.activeElement)) select(point);
+    };
+    point.onkeydown = e => {
+      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: points.length - 1 }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      points[next]?.focus({preventScroll: true});
+    };
+  });
 }
 function hRate(h) {
   let c = 0,
@@ -871,107 +1045,193 @@ function hBest(id) {
   }
   return b;
 }
+// Keep the plotted coordinates in the rendered SVG. Only animate between matching axes.
+function habitPlot(hs, rates) {
+  const axes = hs.map((h) => h.id).join(","),
+    old = document.querySelector("#rad .habit-shape"),
+    previous = old?.dataset.axes === axes && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? old.getAttribute("points").split(" ") : [],
+    tween = (property, from, to) => from && from !== to
+      ? `<animate attributeName="${property}" from="${from}" to="${to}" dur="220ms"/>` : "";
+  const points = hs.map((h, i) => {
+    const angle = i * 2 * Math.PI / hs.length - Math.PI / 2,
+      x = Math.cos(angle), y = Math.sin(angle),
+      at = (unit, ratio) => (100 + 100 * unit * ratio).toFixed(2);
+    return { x, y, end: [at(x, 1), at(y, 1)], value: [at(x, rates[i].r), at(y, rates[i].r)] };
+  });
+  const coords = points.map((p) => p.value.join(",")).join(" ");
+  const grid = [25, 50, 75, 100].map((r) => `<circle r="${r}" cx="100" cy="100"/>`).join("");
+  const axesHTML = hs.map((h, i) => {
+    const {x, y, end, value} = points[i],
+      selected = h.id == hsel,
+      r = rates[i],
+      before = previous[i]?.split(","),
+      today = !!S.hab[h.id + "|" + TODAY],
+      pct = r.n ? r.p + "%" : "—",
+      label = esc(h.n),
+      count = r.n ? `${r.c} of ${r.n} scheduled ${r.n === 1 ? "day" : "days"}` : "No scheduled days",
+      sx = Math.abs(x) < 0.3 ? 0 : Math.sign(x),
+      sy = Math.abs(y) > 0.65 ? Math.sign(y) : 0,
+      align = sx < 0 ? "right" : sx > 0 ? "left" : "center";
+    return `<div class="habit-axis ${selected ? "selected" : ""}">
+      <svg viewBox="0 0 200 200" aria-hidden="true" data-a="hsel" data-h="${h.id}">
+        <line class="h-spoke" x1="100" y1="100" x2="${end[0]}" y2="${end[1]}"/>
+        <line class="h-hit" x1="${100+x*14}" y1="${100+y*14}" x2="${end[0]}" y2="${end[1]}"/>
+        <circle class="h-point ${today ? "filled" : ""}" cx="${value[0]}" cy="${value[1]}" r="4">
+          ${tween("cx", before?.[0], value[0])}${tween("cy", before?.[1], value[1])}
+        </circle>
+      </svg>
+      <button class="h-label" data-a="hsel" data-h="${h.id}" data-slot="axis" aria-pressed="${selected}" aria-label="${label}, ${count}, ${pct}" style="left:${50+56*x}%;top:${50+56*y}%;text-align:${align};--dx:${50*(sx-1)}%;--dy:${50*(sy-1)}%">
+        <span>${label}</span><b>${pct}</b>
+      </button>
+      <span role="tooltip" class="habit-tip ${y < 0 ? "below" : ""}"><b>${label}</b>${count}${r.n ? " · " + pct : ""}</span>
+    </div>`;
+  }).join("");
+  return `<div class="habit-plot" aria-label="Habit consistency radar" role="group">
+    <svg class="h-rings" viewBox="0 0 200 200" aria-hidden="true">
+      <circle r="106" cx="100" cy="100" stroke-dasharray="1 5.66"/>${grid}
+      <polygon class="habit-shape" data-axes="${axes}" points="${coords}">${tween("points", previous.join(" "), coords)}</polygon>
+    </svg>${axesHTML}</div>`;
+}
 function radH() {
-  const hs = S.habits.slice(0, 9),
-    N = 9,
-    cx = 260,
-    cy = 214,
-    R = 118,
-    f1 = (v) => v.toFixed(1);
-  if (!S.habits.some((h) => h.id == hsel)) hsel = hs[0] ? hs[0].id : null;
-  const ang = (i) => ((-90 + 40 * i) * Math.PI) / 180,
-    pt = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))],
-    ring = (f) =>
-      [...Array(N)]
-        .map((_, i) =>
-          pt(i, R * f)
-            .map(f1)
-            .join(","),
-        )
-        .join(" "),
-    rs = hs.map(hRate),
-    vp = rs.map((r, i) => pt(i, R * Math.max(0.05, r.r)));
-  let g =
-    [0.25, 0.5, 0.75, 1].map((f) => `<polygon class="rg" points="${ring(f)}"/>`).join("") +
-    [...Array(N)]
-      .map((_, i) => {
-        const [x, y] = pt(i, R);
-        return `<line class="rg" x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}"/>`;
-      })
-      .join("");
-  if (hs.length >= 2)
-    g += `<polygon class="rpl" points="${vp.map((p) => p.map(f1).join(",")).join(" ")}"/>`;
-  for (let i = 0; i < N; i++) {
-    const [lx, ly] = pt(i, R + 22),
-      c = Math.cos(ang(i)),
-      sn = Math.sin(ang(i)),
-      an = c > 0.3 ? "start" : c < -0.3 ? "end" : "middle",
-      y0 = ly + (sn < -0.5 ? -14 : sn > 0.5 ? 6 : -2),
-      h = hs[i];
-    if (h) {
-      const r = rs[i],
-        nm = h.n.length > 12 ? h.n.slice(0, 11) + "…" : h.n,
-        on = !!S.hab[h.id + "|" + TODAY],
-        [vx, vy] = vp[i];
-      g += `<g class="ax ${h.id == hsel ? "sel" : ""}" data-a="hsel" data-h="${h.id}" tabindex="0" role="button" aria-label="${esc(h.n)}, ${r.p}%"><circle class="hit" cx="${f1(vx)}" cy="${f1(vy)}" r="16"/><circle class="vx ${on ? "dn" : ""}" cx="${f1(vx)}" cy="${f1(vy)}" r="5"/><text class="ln" x="${f1(lx)}" y="${f1(y0)}" text-anchor="${an}">${esc(nm)}</text><text class="lp" x="${f1(lx)}" y="${f1(y0 + 14)}" text-anchor="${an}">${r.p}%</text></g>`;
-    } else
-      g += `<g class="ax em" data-a="hfocus" tabindex="0" role="button" aria-label="Add habit"><text x="${f1(lx)}" y="${f1(y0 + 6)}" text-anchor="${an}">+ habit</text></g>`;
-  }
-  const o = hmo(),
-    avg = rs.length ? Math.round(rs.reduce((a, r) => a + r.p, 0) / rs.length) : 0,
-    rl = hr == "7" ? "Last 7 days" : hr == "30" ? "Last 30 days" : MON[o.m - 1];
-  const chips = [
-    ["7", "7 days"],
-    ["30", "30 days"],
-    ["M", "Month"],
-  ]
-    .map(
-      ([v, l]) =>
-        `<button class="chip" data-a="hr" data-v="${v}" aria-pressed="${hr == v}">${l}</button>`,
-    )
-    .join("");
-  const h = S.habits.find((x) => x.id == hsel);
-  let det;
-  if (h) {
-    const r = hRate(h),
-      cur = hCur(h.id),
-      all = hDates(h.id),
-      last = all.length ? all[all.length - 1] : null,
-      on = !!S.hab[h.id + "|" + TODAY],
-      srt = rs.map((x, i) => [x.p, hs[i].n]).sort((a, b) => a[0] - b[0]);
-    const l7 = [6, 5, 4, 3, 2, 1, 0]
-      .map((i) => {
-        const k = shift(TODAY, -i);
-        return `<span class="${S.hab[h.id + "|" + k] ? "on" : ""}" title="${k}">${DOW[(parse(k).getDay() + 6) % 7][0]}</span>`;
-      })
-      .join("");
-    det = `<h3>${rl}</h3><p class="hn">${esc(h.n)}</p><div class="pc"><b>${r.p}%</b><span class="mu">${r.c} of ${r.n} ${r.n == 1 ? "day" : "days"}</span></div><div class="l7" aria-label="Last 7 days">${l7}</div>
-  <div class="kv"><div><span>Current streak</span><b>${cur} d</b></div><div><span>Best streak</span><b>${hBest(h.id)} d</b></div><div><span>Total days</span><b>${all.length}</b></div><div><span>Last done</span><b>${last ? (last == TODAY ? "Today" : MON[+last.slice(5, 7) - 1].slice(0, 3) + " " + +last.slice(8)) : "—"}</b></div></div>
-  <button class="chip pri" data-a="hdt" data-h="${h.id}" ${!on && !hSch(h, TODAY) ? "disabled" : ""}>${on ? "Undo today" : hSch(h, TODAY) ? "Mark done today" : "Rest day"}</button>${srt.length > 1 && srt[0][0] !== srt.at(-1)[0] ? `<p class="tip">Strongest: <b>${esc(srt[srt.length - 1][1])}</b> (${srt[srt.length - 1][0]}%). Needs attention: <b>${esc(srt[0][1])}</b> (${srt[0][0]}%). Start there.</p>` : ""}`;
-  } else
-    det = `<h3>Habit details</h3><p class="mu">Choose Add habit. Each habit gets one corner of the nonagon, up to nine.</p>`;
-  return `<div class="card rad"><div class="rhd"><h3>Habit consistency</h3><div class="g">${chips}</div></div><svg viewBox="0 0 520 430" role="img" aria-label="Nonagon chart of habit completion">${g}</svg><div class="rleg"><span><i></i>Not done today</span><span><i class="dn"></i>Done today</span><span>Rings: 25, 50, 75, 100%</span>${S.habits.length > 9 ? `<span>Showing 9 of ${S.habits.length}</span>` : ""}</div></div><div class="card hdet">${det}</div>`;
+  const all = S.habits,
+    idx = all.findIndex((x) => x.id == hsel),
+    first = Math.floor(idx / 9) * 9,
+    hs = all.slice(first, first + 9),
+    rates = hs.map(hRate),
+    h = all[idx],
+    r = rates[idx - first],
+    rl = hr === "M" ? MON[hmo().m - 1] : `Last ${hr} days`;
+  const chips = [["7", "7 days"], ["30", "30 days"], ["M", "Month"]]
+    .map(([v, l]) => `<button data-a="hr" data-v="${v}" aria-pressed="${hr === v}">${l}</button>`).join("");
+  const dates = hDates(h.id),
+    last = dates.at(-1),
+    on = !!S.hab[h.id + "|" + TODAY],
+    ranked = hs.map((x,i) => [rates[i], x.n]).filter(([rate]) => rate.n).sort((a,b) => a[0].p-b[0].p),
+    low = ranked[0], high = ranked.at(-1);
+  const l7 = [6,5,4,3,2,1,0].map((i) => {
+    const k = shift(TODAY, -i),
+      done = S.hab[h.id + "|" + k],
+      rest = !hSch(h, k),
+      title = k + (done ? " · Done" : rest ? " · Not scheduled" : " · Not done");
+    return `<span class="${done ? "on" : rest ? "rest" : ""}" title="${title}" aria-label="${title}">${DOW[(parse(k).getDay()+6)%7][0]}</span>`;
+  }).join("");
+  const arrow = (step, title, icon) =>
+    `<button class="icon" data-a="hsel" data-slot="${title}" data-h="${all[(idx+step+all.length)%all.length].id}" aria-label="${title} habit">${icon}</button>`;
+  return `<div class="habit-chart">
+    <div class="rhd"><h2>Consistency</h2><div class="habit-range">${chips}</div></div>
+    ${habitPlot(hs,rates)}
+    <div class="h-key"><span>Done today</span><span>Not done today</span>${all.length > 9 ? `<span>${first+1}–${first+hs.length} of ${all.length}</span>` : ""}<span>Rings at 25%, 50%, 75%, 100%</span></div>
+    </div>
+    <div class="hdet">
+      <div class="pair"><h2>${esc(h.n)}</h2>${all.length > 1 ? arrow(-1,"Previous",CL)+arrow(1,"Next",CR) : ""}</div>
+      <div class="pc"><b>${r.n ? r.p+"%" : "—"}</b><span class="mu">${rl}<br>${r.n ? `${r.c} of ${r.n} scheduled ${r.n === 1 ? "day" : "days"}` : "No scheduled days"}</span></div>
+      <div class="l7" aria-label="Last 7 days">${l7}</div>
+      <dl class="habit-facts">
+        <div><dt>Current streak</dt><dd>${ic("flame")}${hCur(h.id)} d</dd></div>
+        <div><dt>Best streak</dt><dd>${hBest(h.id)} d</dd></div>
+        <div><dt>Total days</dt><dd>${dates.length}</dd></div>
+        <div><dt>Last done</dt><dd>${!last ? "—" : last === TODAY ? "Today" : MON[+last.slice(5,7)-1].slice(0,3)+" "+ +last.slice(8)}</dd></div>
+      </dl>
+      <button class="primary" data-a="hdt" data-h="${h.id}" ${!on && !hSch(h,TODAY) ? "disabled" : ""}>${on ? "Undo today" : hSch(h,TODAY) ? "Mark done today" : "Rest day"}</button>
+    </div>
+    ${high && high[0].p !== low[0].p ? `<p class="habit-extremes">Highest completion · <b>${esc(high[1])} ${high[0].p}%</b> <span>Lowest · <b>${esc(low[1])} ${low[0].p}%</b></span></p>` : ""}`;
+}
+function refreshRadar(trigger) {
+  $("rad").innerHTML = radH();
+  const slot = trigger.dataset.slot;
+  const selector = trigger.dataset.a === "hr" ? '[data-a="hr"][aria-pressed="true"]'
+    : slot === "Previous" || slot === "Next" ? `[data-slot="${slot}"]`
+    : '.h-label[aria-pressed="true"]';
+  $("rad").querySelector(selector)?.focus({ preventScroll: true });
 }
 function dueTxt(g) {
-  if (!g.due) return "No target date";
-  const n = Math.round((parse(g.due) - parse(TODAY)) / 864e5),
-    f = MON[+g.due.slice(5, 7) - 1].slice(0, 3) + " " + +g.due.slice(8);
-  return (
-    f + ", " + (g.d ? "completed" : n < 0 ? -n + " d overdue" : n == 0 ? "due today" : "in " + n + " d")
-  );
+  if (!g.due) return "No deadline";
+  const days = Math.round((parse(g.due) - parse(TODAY)) / 864e5);
+  const date = MON[+g.due.slice(5, 7) - 1].slice(0, 3) + " " + +g.due.slice(8)
+    + (g.due.slice(0, 4) === TODAY.slice(0, 4) ? "" : ", " + g.due.slice(0, 4));
+  if (g.d) return "Target was " + date;
+  const unit = Math.abs(days) === 1 ? "day" : "days";
+  return days === 0 ? "Due today" : date + " · " +
+    (days < 0 ? `${-days} ${unit} overdue` : `${days} ${unit} left`);
+}
+function goalCard(g) {
+  const state = g.d ? "done" : g.due && g.due < TODAY ? "late" : g.p > 0 ? "started" : "planned";
+  const status = {done: "Completed", late: "Overdue", started: "In progress", planned: "Planned"}[state];
+  return `<article class="gl ${state} ${g.d ? "dn" : ""}" style="--progress:${g.p}">
+    <div class="goalMain">
+      <span class="goalState">${status}</span>
+      <h3 class="gt">${esc(g.t)}</h3>
+    </div>
+    <div class="goalGauge" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="28"/>
+        <circle class="goalArc" cx="32" cy="32" r="28" pathLength="100"/>
+      </svg>
+      <b>${g.p}%</b>
+    </div>
+    <input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="Progress, ${esc(g.t)}" aria-valuetext="${g.p}%">
+    <div class="goalFoot">
+      <span>${ic("month")}${dueTxt(g)}</span>
+      <button class="goalToggle" data-a="gt" data-g="${g.id}" aria-label="${g.d ? "Reopen" : "Complete"} ${esc(g.t)}">${ic(g.d ? "habits" : "today")}${g.d ? "Reopen" : "Complete"}</button>
+      <button class="icon" data-a="gx" data-g="${g.id}" title="Delete goal" aria-label="Delete ${esc(g.t)}">${XI}</button>
+    </div>
+  </article>`;
+}
+function goalResults(filter, query, sort) {
+  const term = query.trim().toLowerCase();
+  const goals = (S.goals || []).filter(g => g.t.toLowerCase().includes(term));
+  if (sort === "deadline") goals.sort((a,b) => (a.due || "z").localeCompare(b.due || "z"));
+  if (sort === "progress") goals.sort((a,b) => b.p - a.p);
+  const group = (complete, title) => {
+    const shown = goals.filter(g => !!g.d === complete);
+    if (!shown.length) return "";
+    return `<section class="goalGroup"><h2>${title}<span>${shown.length}</span></h2>
+      <div class="goalGrid">${shown.map(goalCard).join("")}</div></section>`;
+  };
+  const html = (filter === "done" ? "" : group(false, "Active goals"))
+    + (filter === "active" ? "" : group(true, "Completed"));
+  if (html) return html;
+  const reset = term || filter === "done";
+  const heading = term ? "No matching goals" : filter === "done" ? "No completed goals yet" :
+    goals.length ? "All goals complete" : "What would you like to achieve?";
+  return `<div class="goalEmpty">${ic("goals")}<h2>${heading}</h2>
+    <button class="link" data-do="${reset ? "clearGoals" : "focusGoal"}">${reset ? "Show all goals" : "Set a new goal"} ${CR}</button></div>`;
 }
 function vGoals() {
-  const G = S.goals || [],
-    ac = G.filter((g) => !g.d),
-    dn = G.filter((g) => g.d),
-    avg = ac.length ? Math.round(ac.reduce((a, g) => a + g.p, 0) / ac.length) : 0,
+  const active = (S.goals || []).filter(g => !g.d),
+    avg = active.length ? Math.round(active.reduce((sum,g) => sum + g.p,0) / active.length) : null,
     [y, m] = ym.split("-").map(Number);
-  const gi = (g) =>
-    `<div class="gl ${g.d ? "dn" : ""}"><button class="ck" data-a="gt" data-g="${g.id}" aria-label="Toggle goal">${g.d ? CK : ""}</button><div class="gb"><div class="gt">${esc(g.t)}</div><div class="gm mu">${dueTxt(g)}</div><div class="gp"><input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="Progress, ${esc(g.t)}"><b>${g.p}%</b></div></div><button class="x" data-a="gx" data-g="${g.id}" aria-label="Delete goal">${XI}</button></div>`;
-  return `<div class="hd"><div><h1>Goals</h1></div><div class="nav"><button data-a="mp" aria-label="Previous month">${CL}</button><button disabled style="min-width:132px">${MON[m - 1]} ${y}</button><button data-a="mn" aria-label="Next month">${CR}</button></div></div>
- <div class="stats s3"><div class="card"><span class="mu">Active</span><b>${ac.length}</b></div><div class="card"><span class="mu">Completed</span><b>${dn.length}</b></div><div class="card"><span class="mu">Average progress</span><b>${avg}%</b></div></div>
- <div class="gcols"><div><div class="add goalForm"><input id="gi" placeholder="New goal" aria-label="Goal name" autocomplete="off"><button type="button" id="gd" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>Target date</span></button><div id="goalPicker" popover="auto" role="dialog" aria-label="Choose target date"></div><button class="chip pri" data-do="newGoal">Add goal</button></div><div class="card"><h3>Active goals</h3>${ac.map(gi).join("") || '<p class="mu">No active goals. Add the first one above.</p>'}${dn.length ? `<div class="sub">Completed</div>${dn.map(gi).join("")}` : ""}</div></div>
- <div class="card refl" style="margin-top:0"><h3>Month reflection, ${MON[m - 1]}</h3><div class="chips">${["What went well", "What got in the way", "What I learned", "Plan for next month"].map((t) => `<button class="chip" data-a="pr" data-t="${t}">+ ${t}</button>`).join("")}</div><textarea id="mr" placeholder="Sum up the month: what worked, what to change…">${esc((S.refl || {})[ym] || "")}</textarea><span class="mu sv">Saved automatically</span></div></div>`;
+  // Keep a draft and the current view across progress or reflection updates only.
+  const query = $("goalSearch")?.value || "",
+    sort = $("goalSort")?.value || "added",
+    filter = document.querySelector("[data-filter-goal][aria-pressed=true]")?.dataset.filterGoal || "all",
+    title = $("gi")?.value || "",
+    due = $("gd")?.value || "";
+  return `<div class="hd goalHead">
+    <h1>Goals</h1>
+    <div class="switch" role="group" aria-label="Goal status">${[["all","All"],["active","Active"],["done","Completed"]].map(([v,name]) =>
+      `<button data-filter-goal="${v}" aria-pressed="${filter === v}">${name}</button>`).join("")}</div>
+    <label>${ic("search")}<input type="search" aria-label="Search goals" id="goalSearch" placeholder="Search goals" value="${esc(query)}"></label>
+    <select id="goalSort" aria-label="Sort goals">${[["added","Date added"],["deadline","Deadline"],["progress","Progress"]].map(([v,name]) =>
+      `<option value="${v}" ${sort === v ? "selected" : ""}>${name}</option>`).join("")}</select>
+  </div>
+  <div class="add goalForm">
+    <input id="gi" value="${esc(title)}" placeholder="What’s your next goal?" aria-label="Goal name" autocomplete="off">
+    <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? MON[parse(due).getMonth()].slice(0,3)+" "+parse(due).getDate()+", "+parse(due).getFullYear() : "Target date"}</span></button>
+    <div id="goalPicker" popover="auto" role="dialog" aria-label="Choose target date"></div>
+    <button class="primary" data-do="newGoal">${ic("plus")}Add goal</button>
+  </div>
+  ${avg == null ? "" : `<div class="goalAverage">Average across active goals <b>${avg}%</b></div>`}
+  <div id="goalResults">${goalResults(filter,query,sort)}</div>
+  <section class="refl">
+    <div class="pair"><h2>Monthly reflection</h2><div class="nav">
+      <button data-a="mp" aria-label="Previous month">${CL}</button><strong>${MON[m-1]} ${y}</strong><button data-a="mn" aria-label="Next month">${CR}</button>
+    </div></div>
+    <div class="chips">${["What went well", "What got in the way", "What I learned", "Plan for next month"].map((t) => `<button class="chip" data-a="pr" data-t="${t}">+ ${t}</button>`).join("")}</div>
+    <textarea id="mr" aria-label="Reflection for ${MON[m-1]} ${y}" placeholder="What’s worth remembering from ${MON[m-1]}?">${esc((S.refl || {})[ym] || "")}</textarea>
+    <span class="mu sv">Saved automatically</span>
+  </section>`;
 }
 document.addEventListener("dragstart", (e) => {
   const t = e.target.closest && e.target.closest(".pt");
@@ -979,21 +1239,26 @@ document.addEventListener("dragstart", (e) => {
   e.dataTransfer.setData("text/plain", t.dataset.c + "|" + t.dataset.i);
   e.dataTransfer.effectAllowed = "move";
   t.classList.add("dragging");
+  t.closest(".mvw").classList.add("moving");
 });
-document.addEventListener("dragend", () =>
-  document.querySelectorAll(".dragging,.over").forEach((x) => x.classList.remove("dragging", "over")),
-);
+function clearBoardDrag() {
+  document.querySelectorAll(".mvw.moving,.pt.dragging,.dcol.over").forEach(el =>
+    el.classList.remove("dragging","over","moving"));
+}
+document.addEventListener("dragend", clearBoardDrag);
 document.addEventListener("dragover", (e) => {
   const c = e.target.closest && e.target.closest(".dcol");
-  if (!c) return;
-  e.preventDefault();
   document.querySelectorAll(".over").forEach((x) => x !== c && x.classList.remove("over"));
+  if (!c || !document.querySelector(".pt.dragging")) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
   c.classList.add("over");
 });
 document.addEventListener("drop", (e) => {
   const c = e.target.closest && e.target.closest(".dcol");
-  if (!c) return;
+  if (!c || !document.querySelector(".pt.dragging")) return;
   e.preventDefault();
+  clearBoardDrag();
   const [f, i] = (e.dataTransfer.getData("text/plain") || "|").split("|");
   if ((f == "inbox" || validDate(f)) && /^\d+$/.test(i)) {
     bmove(f, i, c.dataset.c);
@@ -1003,26 +1268,12 @@ document.addEventListener("drop", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   const t = e.target;
-  if ((e.key == "Enter" || e.key == " ") && t.matches && t.matches(".ax")) {
-    e.preventDefault();
-    t.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    return;
-  }
   if (e.key != "Enter" || !t.classList) return;
   if (t.classList.contains("bin")) {
-    const v = t.value.trim();
-    if (!v) return;
-    const c = t.dataset.c,
-      sl = $("bcat");
-    bcat = sl ? +sl.value : 0;
-    bl(c).push({ id: S.id++, t: v, c: bcat, d: false });
-    save();
-    render();
-    const n = document.querySelector('.bin[data-c="' + c + '"]');
-    if (n) n.focus();
+    addBoardTask(t);
   } else if (t.id == "gi") {
     const v = t.value.trim();
-    if (!v) return;
+    if (!v || e.isComposing) return;
     (S.goals = S.goals || []).push({
       id: S.id++,
       t: v,
@@ -1030,6 +1281,9 @@ document.addEventListener("keydown", (e) => {
       p: 0,
       d: false,
     });
+    t.value = "";
+    $("gd").value = "";
+    resetGoalFilters();
     save();
     render();
     const n = $("gi");
@@ -1043,13 +1297,22 @@ document.addEventListener("input", (e) => {
     if (g) {
       g.p = +t.value;
       g.d = g.p == 100;
-      t.nextElementSibling.textContent = g.p + "%";
+      t.setAttribute("aria-valuetext", g.p + "%");
+      const card = t.closest(".gl");
+      card.style.setProperty("--progress", g.p);
+      card.querySelector(".goalGauge b").textContent = g.p + "%";
       save();
     }
   }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.classList && e.target.classList.contains("gr")) render();
+  if (e.target.id === "bcat") bcat = +e.target.value;
+  if (e.target.classList && e.target.classList.contains("gr")) {
+    const id = e.target.dataset.g;
+    render();
+    const control = document.querySelector(`.gr[data-g="${id}"]`) || document.querySelector("[data-filter-goal][aria-pressed=true]");
+    control?.focus({preventScroll: true});
+  }
 });
 
 const mn = (t) => {
@@ -1169,10 +1432,17 @@ function stt() {
   sMo = TODAY.slice(0, 7);
   if (S.sleep && S.sleep[sel] != null) sh = S.sleep[sel];
 }
+function selectNight(k) {
+  if (k > TODAY) return;
+  sel = k;
+  sy = +k.slice(0, 4);
+  sMo = k.slice(0, 7);
+  if (S.sleep?.[sel] != null) sh = S.sleep[sel];
+}
 function selLine(SL) {
-  const h = SL[sel],
-    d = parse(sel);
-  return `<div class="sline"><i style="background:${h != null ? SC[sq(h)] : "transparent"}"></i><b>${DOW[(d.getDay() + 6) % 7]}, ${MON[d.getMonth()].slice(0, 3)} ${d.getDate()}</b><span>${h != null ? h + " h, " + QL[sq(h)] : "Not logged"}</span></div>`;
+  const h = SL[sel];
+  return `<div class="sline" aria-live="polite"><i style="background:${h != null ? SC[sq(h)] : "transparent"}"></i>
+    ${nightLabel(sel, h)}${h != null ? `<span>${QL[sq(h)]}</span>` : ""}</div>`;
 }
 function hmo() {
   const [y, m] = ym.split("-").map(Number),
@@ -1232,13 +1502,17 @@ function hsumH() {
     if (hSch(h, TODAY) && S.hab[h.id + "|" + TODAY]) td++;
     bs = Math.max(bs, hCur(h.id));
   });
-  return `<div class="card"><span class="mu">Done today</span><b>${td}/${S.habits.filter((h) => hSch(h, TODAY)).length}</b></div><div class="card"><span class="mu">This month</span><b>${t ? Math.round((p / t) * 100) : 0}%</b></div><div class="card"><span class="mu">Longest streak now</span><b>${bs} d</b></div>`;
+  const due = S.habits.filter((h) => hSch(h, TODAY)).length;
+  return `<span>Done today <b>${td}/${due}</b></span>
+    <span>${MON[o.m-1]} <b>${t ? Math.round((p/t)*100)+"%" : "—"}</b></span>
+    <span>Longest active streak <b>${bs} d</b></span>`;
 }
 function hUpd(id, b) {
   const on = b.classList.toggle("on");
   b.setAttribute("aria-pressed", on);
   b.title = b.getAttribute("aria-label") + (on ? " · Done" : " · Not done");
   b.closest(".hrow").querySelector(".hm").innerHTML = hmH(S.habits.find((x) => x.id == id));
+  hsel = +id;
   $("hsum").innerHTML = hsumH();
   $("rad").innerHTML = radH();
 }
@@ -1317,15 +1591,23 @@ document.addEventListener("keydown", (e) => {
     resetDay();
     render();
   } else if (view == "sleep") {
-    if (k == "ArrowLeft" || k == "ArrowRight") {
-      const n = shift(sel, k == "ArrowLeft" ? -1 : 1);
-      if (n <= TODAY) {
-        sel = n;
-        sy = +n.slice(0, 4);
-        sMo = n.slice(0, 7);
-        if (S.sleep && S.sleep[sel] != null) sh = S.sleep[sel];
+    const chart = e.target.closest(".slp [data-chart]");
+    if (chart && k.startsWith("Arrow")) {
+      const delta = chart.matches(".sd")
+        ? { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }
+        : { ArrowLeft: -1, ArrowRight: 1 };
+      if (!delta[k]) return;
+      e.preventDefault();
+      const next = shift(chart.dataset.k, delta[k]);
+      if (next <= TODAY) {
+        selectNight(next);
         render();
+        document.querySelector(".slp .sel")?.focus({ preventScroll: true });
       }
+    } else if (k == "ArrowLeft" || k == "ArrowRight") {
+      e.preventDefault();
+      selectNight(shift(sel, k == "ArrowLeft" ? -1 : 1));
+      render();
     } else if (k == "t" || k == "T") {
       stt();
       render();

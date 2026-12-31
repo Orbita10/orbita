@@ -27,7 +27,7 @@ function applyTheme() {
     m.name = "theme-color";
     document.head.appendChild(m);
   }
-  m.content = r == "light" ? "#f7f7f5" : "#111a2e";
+  m.content = r == "light" ? "#f6f8fb" : "#0b101b";
 }
 applyTheme();
 matchMedia("(prefers-color-scheme:light)").addEventListener("change", applyTheme);

@@ -2,86 +2,85 @@
 name: "Orbit"
 description: "Daily planner with tasks, habits and wellness check-ins."
 colors:
-  navy: "#121f39"
+  navy: "#111827"
   cream: "#fff7ef"
-  coral: "#ff8069"
+  coral: "#ff806b"
   on-coral: "#201c2a"
-  page: "#f7f7f5"
+  page: "#f6f8fb"
   surface: "#ffffff"
-  inset: "#f2f3f6"
-  ink: "#17243c"
-  muted: "#606b7d"
-  border: "#e4e6eb"
+  inset: "#eef2f7"
+  ink: "#162134"
+  muted: "#58687e"
+  border: "#dfe5ed"
   work: "#3561af"
   study: "#8052b7"
   health: "#14765e"
   home: "#955318"
   check-outline: "#74849a"
   danger: "#bd392f"
-  focus: "#508add"
+  focus: "#365fa8"
 typography:
   headline:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
-    fontSize: "32px"
-    fontWeight: 800
-    lineHeight: 1.25
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
+    fontSize: "36px"
+    fontWeight: 610
+    lineHeight: 1.2
     letterSpacing: "-0.04em"
   progress-value:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
-    fontSize: "27px"
-    fontWeight: 750
-    lineHeight: 1.5
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
+    fontSize: "50px"
+    fontWeight: 570
+    lineHeight: 1.1
     letterSpacing: "-0.04em"
   progress-title:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
-    fontSize: "25px"
-    fontWeight: 750
-    lineHeight: 1.4
-    letterSpacing: "-0.035em"
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
+    fontSize: "13px"
+    fontWeight: 490
+    lineHeight: 1.5
   title:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
-    fontSize: "19px"
-    fontWeight: 800
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
+    fontSize: "20px"
+    fontWeight: 610
     lineHeight: 1.4
     letterSpacing: "-0.03em"
   body:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
     fontSize: "15px"
-    fontWeight: 500
+    fontWeight: 450
     lineHeight: 1.5
   task:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
     fontSize: "15px"
-    fontWeight: 675
-    lineHeight: 1.5
+    fontWeight: 500
+    lineHeight: 1.4
   action:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
     fontSize: "14px"
-    fontWeight: 750
+    fontWeight: 620
     lineHeight: 1.5
   group:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
-    fontSize: "13px"
-    fontWeight: 750
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
+    fontSize: "12px"
+    fontWeight: 560
     lineHeight: 1.5
-    letterSpacing: "0.01em"
+    letterSpacing: "0.015em"
   time:
-    fontFamily: "Manrope, 'Segoe UI', sans-serif"
+    fontFamily: "Inter, 'Segoe UI', sans-serif"
     fontSize: "12px"
     fontWeight: 550
     lineHeight: 1.5
 rounded:
   field: "8px"
-  navigation: "9px"
-  primary: "10px"
-  panel: "16px"
+  navigation: "24px"
+  primary: "13px"
+  panel: "22px"
   dialog: "18px"
 spacing:
   small: "8px"
   field: "10px"
   row: "14px"
   stack: "20px"
-  panel: "22px"
+  panel: "28px"
   section: "24px"
 components:
   button-primary:
@@ -89,8 +88,8 @@ components:
     textColor: "{colors.on-coral}"
     typography: "{typography.action}"
     rounded: "{rounded.primary}"
-    padding: "0 18px"
-    height: "42px"
+    padding: "0 21px"
+    height: "44px"
   button-primary-hover:
     backgroundColor: "#ff927f"
   button-secondary:
@@ -109,8 +108,8 @@ components:
     padding: "0 10px"
     typography: "{typography.body}"
   navigation-active:
-    backgroundColor: "#2b3b59"
-    textColor: "#ffffff"
+    backgroundColor: "#f7ebe9"
+    textColor: "#ac422e"
     rounded: "{rounded.navigation}"
     padding: "0 16px"
   filter-chip:
@@ -131,100 +130,61 @@ components:
     backgroundColor: "{colors.coral}"
     textColor: "{colors.on-coral}"
   progress-dial:
-    width: "110px"
-    height: "110px"
+    width: "184px"
+    height: "184px"
     textColor: "#ffffff"
     typography: "{typography.progress-value}"
 ---
 
-# Design System: Orbit
+# Orbit design system
 
-## Overview
+## Today
 
-**Creative North Star: "A day by the lake"**
+**Premium Cosmic Minimalism** pairs a landscape with a time-based agenda. The landscape answers “How much have I finished?” The agenda answers “What’s next?” The clock, selected date and task creation controls stay outside the artwork.
 
-The sun over the lake, the orbit mark and the progress ring share a circular shape. The scene sits behind the day's totals. Below it, thin lines separate the tasks so the eye can follow the times down the page.
+### Composition
 
-Navy anchors navigation across both themes. Coral marks a choice or an action, from the date on the calendar to a completed task. The plan has the widest column, with shorter check-ins alongside it.
+On desktop, use a horizontal Orbit navigation bar above a single date row. The selected weekday has stronger weight than the month and day. Keep the calendar button between the day arrows. The mini-calendar opens from that button and includes Today and Go to date.
 
-**Key characteristics**
+Center a canvas up to 1392px wide with 4.2vw side padding bounded by 24px and 76px. Split available content space 46/54. Let each column grow independently so a long agenda never pushes the check-in below the task list.
 
-- One panorama for the whole day.
-- Manrope with aligned numerals for times and totals.
-- Circular task and habit checks, with daily activity shown as dots.
+- **Left** — landscape, full-width mood selection, paired water and sleep controls, then an open note area.
+- **Right** — day plan, seven-day habit history, then the streak summary when history exists.
+- **1000px and below** — use the existing bottom navigation. Reserve room for it and the safe area.
+- **840px and below** — stack the landscape, day plan, check-in, habits, streak and note. Keep the date and actions on separate lines.
+- **Narrow agendas** — move the category beneath the title when the task container has 395px or less available. Keep start times aligned and leave the options button visible.
 
-## Colors
+### Color and type
 
-### Primary
+Use locally hosted Inter for the interface with tabular figures. Retain the original Orbit artwork and Manrope wordmark. Use 26–38px for desktop dates, 23px for the plan title, 18–20px for secondary headings and 14–15px for task names. Make the start time larger and brighter than the end time.
 
-The navigation rail stays navy in both themes. Coral fills the main action, selected calendar day, completed checks and progress arc. Use dark ink on filled coral controls. Cream appears on the dark sleep panel.
-
-### Secondary
-
-Work, Study, Health and Home use blue, violet, green and amber. The task tag carries the category name over an 11% mix of its color into the surface. Blue also marks links. The danger color identifies errors and destructive actions.
-
-### Neutral
-
-The tokens above describe the light theme. Load `orbit.css` after `base.css` and use the theme variables so that the same component also works at night.
-
-| Role | CSS variable | Dark theme |
+| Role | Dark | Light |
 | --- | --- | --- |
-| Page | `--bg` | #101829 |
-| Surface | `--sf` | #192640 |
-| Inset | `--sf2` | #243450 |
-| Ink | `--tx` | #f5f6fc |
-| Secondary text | `--mu` | #b4bfd4 |
-| Divider | `--bd` | #30405c |
-| Empty check | `--check-outline` | #a2adbc |
-| Work, Study, Health, Home | `--k0` through `--k3` | #92bcfe, #d2adff, #6de0bd, #fac289 |
-| Danger | `--c6` | #ffa492 |
+| Canvas | #0B101B | #F6F8FB |
+| Plan | #141E2F | #FFFFFF |
+| Mood and habits | #171F2F | #FFFFFF |
+| Text | #F1F5F9 | #162134 |
+| Secondary text | #A1AEC2 | #58687E |
+| Primary action and progress | #FF806B | #FF806B |
+| Habit completion | #71DBBE | #087B64 |
+| Water | #112E49 | #112E49 |
+| Sleep | #292343 | #292343 |
 
-## Typography
+Use 22px corners for major Today surfaces and gaps of 16–24px on desktop. Separate these surfaces with space and tonal changes. Reserve hairlines for task groups, the quick entry field and note. Use white text on the illustrated surfaces in both themes and dark ink on coral buttons.
 
-Manrope loads locally as a variable font. Segoe UI and the browser sans serif provide fallbacks. The date heading and progress figures use tight spacing. Task titles carry more weight than their times, and the tabular numerals keep time ranges aligned.
+### Interactions and data
 
-The desktop scale follows the role of each element. At 760px and below, the main heading drops to 28px, section titles to 18px and task names to 14px. Text inputs in dialogs grow to 16px.
+- **Progress** — Preserve the four original scenes. Local time switches the view at 05:00, 10:00, 17:00 and 21:00. Keep the moon or sun visible to the right. The dial has 100 marks and a moving point. Divide completed tasks and scheduled habits by their combined total, round to a whole percentage and use zero for an empty day. Keep separate counts below the dial. Show “Day complete” at 100%.
+- **Day plan** — Group tasks by time. Use a time column, circular check, editable title, named category with colored dot and options menu. Show “Now” during an active task and a tick and strike-through on completion. Keep List and Timeline available. The plain plus opens the full editor with the draft. Enter saves an untimed task.
+- **Mood** — Keep five expressive faces with labels. Mark selection with a ring and heavier text. The controls icon opens daily targets and history.
+- **Water** — Divide the configured goal into eight selectable segments. Fill only the amount recorded, including partial segments. The plus and minus change the amount by 250 ml. The wave illustration is secondary to the numeric amount.
+- **Sleep** — Show the goal until the user logs sleep. Once logged, show duration, goal and an edit action. The crescent illustration carries no data.
+- **Habits** — Each row shows the seven dates ending on the selected date. Small dots indicate unscheduled dates. Larger muted dots are unchecked. Mint dots indicate completion. Outline the selected date. Preserve the habit’s schedule or current streak beside its name. The separate streak summary retains its current-day reference and longest streak.
+- **Daily note** — Leave the writing area open. Keep automatic saving and a visible keyboard focus state.
 
-## Layout
+Move the dial and its point together over 250ms. Animate changed water levels over 240ms and keep hover transitions brief. Respect reduced motion. Use native buttons, keyboard focus outlines and accessible names for icon-only controls. Preserve both light and dark themes.
 
-A sticky 236px rail borders a centered page up to 1300px wide. Horizontal padding follows `clamp(24px, 3.4vw, 62px)`. The plan fills the space beside a check-in column sized to `minmax(316px, 33%)`. Columns sit 22px apart with 20px between stacked panels.
+## Scope
 
-| Maximum width | Change |
-| --- | --- |
-| 1160px | Narrow the rail to 210px, the check-in column to 300px and the gap to 16px. |
-| 1000px | Move navigation to the bottom. Reserve 96px plus the safe area below the page. |
-| 760px | Stack tasks, check-ins and notes. Give date controls a full row. |
-| 400px | Reduce panel padding to 14px and keep the List and Timeline labels visible without their icons. |
-
-## Elevation & Depth
-
-Flat panels use a 1px border. The selected view in the List and Timeline switch casts a small shadow (`0 1px 3px #182a4320`). Dialogs use a broader shadow (`0 16px 48px #00000035`) against a translucent navy backdrop (`#07142f88`).
-
-## Shapes
-
-Fields, buttons and panels soften progressively as their footprint grows. The day panorama shares the dialog radius on desktop. Task checks are 21px circles. Habit checks are 18px circles. A coral ring marks today on the habit grid. Most control icons use 20px line drawings with rounded ends.
-
-## Components
-
-- **Navigation** pairs a line icon with a label. The current page uses a lighter navy background, white text and a coral icon. Hover brightens the label. The mini calendar fills the selected date and marks today with coral text when another date is selected.
-- **Buttons** use a filled primary action and smaller bordered secondary controls. A press scales the control to 97%. Disabled buttons fade to 48% opacity. Keyboard focus draws a blue outline.
-- **Choices** use a filled coral chip for a selected weekday or category in the editor. The task list names the active filter in a reset control.
-- **Fields** have a minimum height of 43px in dialogs. Keep the label above the field and show error text in the danger color. The quick task field reveals Add when the form receives focus.
-- **Task panels** group rows by time of day. A 60px minimum row leaves room for a title and time. Hover tints the row. Completing an item fills its check, adds a tick and strikes through the title.
-- **Daily progress** uses a coral arc on a translucent track over four landscapes that follow the local clock. Divide completed tasks and scheduled habits by their combined total, round to a whole percentage and show zero for an empty day. The arc moves from the previous value over 450ms.
-- **Daily check-in** pairs a row of labeled faces with an outline around the selected mood. Water uses individual glasses and two round controls. Sleep has its own edit action.
-
-## Do's and Don'ts
-
-### Do:
-
-- **Do** show the percentage and separate task and habit counts together.
-- **Do** preserve the 3px focus outline and its 2px offset.
-- **Do** keep task names readable when they wrap.
-
-### Don't:
-
-- **Don't** count mood, water or sleep in daily progress.
-- **Don't** rely on color alone to show completion.
-- **Don't** animate the ring when reduced motion is enabled.
+Load `today.css` after `base.css` and `orbit.css`. Keep the horizontal navigation and asymmetric composition specific to Today. Planner, Habits, Goals, Sleep, Insights and Settings retain their existing layouts and the desktop mini-calendar rail. The tokens above describe Today. Other views use the shared definitions in `orbit.css`.
 

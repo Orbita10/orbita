@@ -1,0 +1,324 @@
+/* Insights keeps calendar-month metrics separate from the rolling and all-time panels. */
+.ins-nav {
+  align-items: center;
+  gap: 8px;
+}
+.ins-nav strong {
+  min-width: 132px;
+  font-size: 14px;
+  font-weight: 540;
+  text-align: center;
+}
+.insights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+  --unfilled: color-mix(in srgb, var(--mu) 27%, var(--sf));
+}
+.insights .card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.insights :is(p, small, dt, .ins-title > span) {
+  color: var(--mu);
+  font-size: 13px;
+  font-weight: 460;
+}
+.insights .card p {
+  margin: 0;
+  line-height: 1.55;
+}
+.insights b {
+  color: var(--tx);
+  font-weight: 590;
+}
+.ins-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.insights .ins-empty {
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: clamp(30px, 5vw, 70px) var(--panel-pad);
+  gap: 10px;
+  text-align: center;
+}
+.ins-empty > svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: var(--ac);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.ins-empty p { max-width: 42ch; }
+.ins-empty button { margin-top: 8px; }
+.insights .ins-main {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(210px, 26%) minmax(0, 1fr);
+  gap: clamp(18px, 2.7vw, 42px);
+}
+.ins-total {
+  text-align: center;
+  padding-right: clamp(18px, 2.7vw, 42px);
+  border-right: 1px solid var(--bd);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mu);
+  font-size: 14px;
+}
+.ins-total h2 { color: var(--tx); }
+.ins-total small { display: block; margin-top: 4px; }
+.ins-dial {
+  display: grid;
+  place-items: center;
+  width: clamp(140px, 12vw, 172px);
+  aspect-ratio: 1;
+}
+.ins-dial svg,
+.ins-dial strong {
+  grid-area: 1 / 1;
+}
+.ins-dial svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--bd);
+  stroke-width: 10;
+}
+.ins-dial circle + circle { stroke: var(--ac); }
+.ins-dial strong {
+  font-size: clamp(32px, 3vw, 44px);
+  font-weight: 590;
+  color: var(--tx);
+  letter-spacing: -.04em;
+}
+.ins-trend {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ins-wait { justify-content: center; }
+.ins-plot {
+  flex: 1;
+  position: relative;
+  margin: 18px 10px 24px 48px;
+  min-height: 144px;
+}
+.ins-grid, .ins-tick {
+  position: absolute;
+  width: 100%;
+  border-bottom: 1px solid var(--bd);
+}
+.insights .ins-grid small {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  font-size: 11px;
+}
+.ins-plot .ins-tick {
+  top: calc(100% + 8px);
+  width: auto;
+  border: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+}
+.ins-plot svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.ins-point {
+  position: absolute;
+  width: min(3.2%, 40px);
+  height: 100%;
+  transform: translateX(-50%);
+  touch-action: pan-y;
+}
+.ins-point:active { transform: translateX(-50%); }
+.ins-point::before, .ins-point::after {
+  position: absolute;
+  content: "";
+  left: 50%;
+  pointer-events: none;
+}
+.ins-point::before {
+  bottom: 0;
+  height: 100%;
+  border-left: 1px dashed var(--mu);
+  opacity: 0;
+}
+.ins-point::after {
+  width: 6px;
+  height: 6px;
+  background: var(--mint);
+  bottom: var(--rate);
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  transition: transform var(--motion) var(--ease);
+}
+.ins-point[aria-pressed=true]::before { opacity: .65; }
+.ins-point:is(:hover, [aria-pressed=true])::after {
+  transform: translate(-50%, 50%) scale(1.65);
+  outline: 1.5px solid var(--sf);
+}
+.ins-readout, .ins-readout > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ins-readout {
+  justify-content: space-between;
+  margin-bottom: -6px;
+}
+.ins-readout button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sf2);
+  display: grid;
+  place-items: center;
+}
+.ins-readout button svg { width: 14px; height: 14px; }
+.ins-readout .ins-caption {
+  font-size: 13px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ins-caption::before, .ins-key span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+.ins-columns {
+  display: flex;
+  gap: 2%;
+  border-bottom: 0;
+  min-height: 130px;
+  flex: 1;
+}
+.ins-columns > div {
+  font-size: 13px;
+  color: var(--mu);
+  flex: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ins-column {
+  min-height: 68px;
+  flex: 1;
+  width: 56%;
+  max-width: 42px;
+  align-self: center;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--bd);
+}
+.ins-column > div {
+  background: var(--unfilled);
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+}
+.ins-column i {
+  width: 100%;
+  background: var(--ac);
+}
+.ins-key, .ins-key span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--mu);
+  font-size: 12px;
+}
+.ins-key span { gap: 6px; }
+.ins-key span::before { background: var(--ac); }
+.ins-key span + span::before { background: var(--unfilled); }
+.ins-category, .ins-pair {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  flex: 1;
+}
+.ins-category .meter, .ins-pair .meter {
+  height: 8px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--bd);
+}
+.ins-category b { text-align: right; min-width: 60px; }
+.ins-recent dl {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+  align-content: center;
+}
+.ins-recent dd {
+  font-size: clamp(20px, 1.65vw, 28px);
+  margin: 2px 0 0;
+  font-weight: 580;
+  letter-spacing: -.03em;
+}
+.ins-recent small { letter-spacing: normal; }
+.ins-pair { grid-template-columns: 85px auto minmax(20px, 1fr) auto; }
+.ins-pair b { text-align: right; min-width: 42px; }
+@media (max-width: 760px) {
+  .insights { grid-template-columns: 1fr; }
+  .insights .ins-main { grid-template-columns: 1fr; }
+  .ins-total {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 18px;
+    border: 0;
+    padding: 0;
+    text-align: left;
+  }
+  .ins-total h2 { align-self: end; }
+  .ins-total > div:last-child { align-self: start; }
+  .ins-dial { grid-area: 1 / 1 / 3 / 2; width: 92px; }
+  .ins-dial strong { font-size: 23px; }
+  .ins-trend { border-top: 1px solid var(--bd); padding-top: 16px; }
+  .ins-plot { margin-left: 39px; }
+}
+@media (max-width: 450px) {
+  .ins-nav { gap: 0; }
+  .ins-nav button { padding: 0; }
+  .ins-nav strong { min-width: 115px; font-size: 13px; }
+  .insights .ins-main { gap: 14px; }
+  .ins-total { gap: 4px 12px; }
+  .insights h2 { font-size: 16px; }
+  .ins-plot { min-height: 124px; }
+  .ins-readout .ins-caption { font-size: 12px; gap: 5px; }
+  .ins-point::after { width: 4px; height: 4px; }
+  .ins-columns :is(b, small, span) { font-size: 11px; }
+  .ins-columns { gap: 2px; }
+  .ins-pair { gap: 6px; font-size: 13px; grid-template-columns: 78px auto 1fr auto; }
+  .ins-category { gap: 8px; grid-template-columns: 55px 1fr auto; }
+  .ins-recent dd { font-size: 18px; }
+  .ins-recent small { display: block; }
+}

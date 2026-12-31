@@ -1,0 +1,290 @@
+/* Sleep history. Size encodes missing entries, hue encodes duration. */
+[data-v="sleep"] .slp {
+  position: relative;
+  background: var(--sf);
+  color: var(--tx);
+  --sf: #151f33;
+  --tx: #f1f5ff;
+  --mu: #a6b6d0;
+  --bd: #2b3850;
+}
+[data-theme="light"] [data-v="sleep"] .slp {
+  --sf: #fff;
+  --tx: #162134;
+  --mu: #58687e;
+  --bd: #dfe5ed;
+}
+.sleep-metrics {
+  display: flex;
+  align-items: center;
+  gap: clamp(28px, 5vw, 84px);
+  padding: 2px 6px var(--space-5);
+  font-size: 13px;
+  color: var(--mu);
+}
+.sleep-metrics .sleep-period {
+  margin-right: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+}
+.sleep-period svg {
+  grid-row: 1/3;
+  width: 38px;
+  fill: var(--k1);
+}
+.sleep-metrics h2 {
+  color: var(--tx);
+  font-size: clamp(24px, 2.3vw, 34px);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+.sleep-metrics b {
+  display: block;
+  color: var(--tx);
+  font-size: clamp(20px, 1.65vw, 26px);
+  font-weight: 580;
+  letter-spacing: -.035em;
+}
+.sleep-metrics b small {
+  color: var(--mu);
+  font-weight: 450;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.slp .sc { overscroll-behavior-x: contain; scrollbar-width: thin; }
+.slp .sc::-webkit-scrollbar { display: block; height: 5px; }
+.slp .sy { min-width: calc(var(--w) * 12px); }
+.slp .sd:not(.f)::after {
+  width: 38%;
+  background: color-mix(in srgb, var(--mu) 35%, transparent);
+}
+.slp .sd:disabled { opacity: .44; }
+.slp .sd.f::after { width: 66%; }
+.slp .sd.sel::after {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.slp .sd.sel.f::after { outline: 2px solid var(--tx); }
+.slp .sd:focus-visible::after { outline: 2px solid var(--focus); }
+@media (max-width: 1210px) and (min-width: 761px) {
+  .slp .sd.sel::after { outline-offset: 1px; outline-width: 1.5px; }
+}
+@media (pointer: coarse) {
+  .slp .sy { min-width: calc(var(--w) * 24px); }
+}
+.slp .bars {
+  min-width: 630px;
+  height: 185px;
+  gap: 5px;
+}
+.slp .bc { position: relative; }
+.slp .bc u {
+  background: var(--dot, var(--bd));
+  border-radius: 5px 5px 2px 2px;
+  width: min(75%, 24px);
+}
+.slp .bc small { min-width: 2ch; font-size: 11px; }
+.slp .bc.sel small { color: var(--tx); }
+.slp .bc:enabled:hover { background: color-mix(in srgb,var(--tx) 5%, transparent); }
+#nightTip {
+  position: absolute;
+  z-index: 2;
+  background: var(--tx);
+  color: var(--sf);
+  padding: 8px 12px;
+  border-radius: 8px;
+  max-width: calc(100% - 12px);
+  font-size: 12px;
+  font-weight: 560;
+  pointer-events: none;
+}
+.sleep-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--bd);
+}
+.sleep-key .sline { padding: 0; margin: 0; border: none; }
+.sleep-key .lg { gap: 8px 15px; margin: 0; }
+.sleep-key .lg span { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.sleep-key .lg i { width: 9px; height: 9px; margin: 0; }
+
+/* Editing the selected night stays separate from recent and period statistics. */
+.sleep-tools {
+  margin-top: var(--gutter);
+  display: grid;
+  gap: var(--gutter);
+  grid-template-columns: 1.08fr 1fr 1fr;
+}
+.sleep-tools .card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sleep-tools h2 { font-size: 18px; }
+.sleep-editor .pair { gap: 6px; }
+.sleep-editor .link { font-size: 12px; }
+.night-choice, .night-step, .night-presets, .night-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.night-choice { margin: 12px 0 8px; }
+.night-choice b {
+  font-weight: 520;
+  font-size: 14px;
+  text-align: center;
+}
+.night-choice button, .night-step button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  background: var(--sf2);
+  flex: none;
+}
+.night-choice svg, .night-step svg { width: 16px; height: 16px; }
+.night-choice button { color: var(--mu); background: none; }
+.night-choice button:enabled:hover { background: var(--sf2); }
+.night-step b {
+  font-size: clamp(24px, 2.1vw, 32px);
+  font-weight: 590;
+  letter-spacing: -.035em;
+}
+.night-presets {
+  margin: 14px 0 18px;
+  gap: 6px;
+}
+.night-presets button {
+  flex: 1;
+  background: var(--sf2);
+  color: var(--mu);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  min-height: 34px;
+}
+.night-presets button[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--ac) 13%, transparent);
+  font-weight: 620;
+}
+.night-actions { margin-top: auto; }
+.night-actions .primary { flex: 1; padding-inline: 6px; }
+.night-actions .danger { color: var(--c6); padding-inline: 4px; }
+.sleep-tools :is(.night-average, .sleep-dist > span) {
+  font-size: 13px;
+  color: var(--mu);
+  margin: 8px 0 10px;
+}
+.sleep-tools .night-average b {
+  display: block;
+  font-size: 24px;
+  font-weight: 580;
+  color: var(--tx);
+  letter-spacing: -.03em;
+}
+.week-plot {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0,1fr));
+  gap: 4px;
+}
+.week-night {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  height: 138px;
+  font-size: 12px;
+  color: var(--mu);
+  gap: 7px;
+  border-radius: 6px;
+}
+.week-night.f span { color: var(--tx); }
+.week-night i {
+  background: var(--dot, var(--bd));
+  width: min(64%, 25px);
+  border-radius: 5px 5px 2px 2px;
+}
+.week-night small { font-size: 11px; }
+.week-night.sel small { color: var(--accent-text); font-weight: 670; }
+.week-night:hover { background: var(--sf2); }
+.week-night:hover span { color: var(--tx); }
+.night-band {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 66px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.night-band .meter { margin: 0; height: 8px; border-radius: 8px; }
+.night-band b { text-align: right; font-weight: 560; }
+@media (min-width: 761px) and (max-width: 1220px) {
+  .sleep-tools { grid-template-columns: minmax(0,1.14fr) minmax(0,1fr) minmax(0,1fr); gap: 12px; }
+  .sleep-tools .card { padding: 14px; }
+  .sleep-tools h2 { font-size: 16px; }
+  .night-band { gap: 6px; grid-template-columns: 56px 1fr 25px; font-size: 12px; }
+  .night-actions .primary { font-size: 13px; }
+  .sleep-tools .night-average { font-size: 12px; }
+  .week-plot { gap: 0; }
+  .week-night { font-size: 11px; }
+  .week-night small { font-size: 10px; }
+  .night-choice { gap: 4px; }
+  .night-choice b { font-size: 12px; }
+  .sleep-metrics { gap: 28px; }
+}
+@media (max-width: 760px) {
+  .sleep-metrics {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 14px 8px;
+    padding: 0 0 12px;
+    font-size: 12px;
+  }
+  .sleep-metrics .sleep-period {
+    grid-column: 1/-1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sleep-period svg { width: 26px; }
+  .sleep-period span { margin-left: auto; }
+  .sleep-metrics b { font-size: 18px; }
+  .sleep-metrics small { font-size: 12px; }
+  .sleep-key { padding-top: 12px; margin-top: 8px; }
+  .sleep-key .lg { font-size: 11px; gap: 8px; }
+  .slp .sy { min-width: calc(var(--w) * 24px); }
+  .slp .bars { min-width: 750px; }
+  .sleep-tools { grid-template-columns: minmax(0,1fr); }
+  .sleep-tools .sleep-editor { grid-row: auto; }
+  .night-step { justify-content: space-between; }
+  .night-step b { font-size: 27px; }
+  .sleep-tools .sleep-week { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .sleep-tools .night-average { margin: 0 0 0 auto; text-align: right; }
+  .sleep-tools .night-average:not(:has(b)) { margin-left: 0; text-align: left; }
+  .sleep-tools .night-average b { font-size: 18px; }
+  .week-plot { width: 100%; }
+  .night-choice button, .night-step button { width: 40px; height: 40px; }
+  .night-presets button { min-height: 38px; }
+  .week-night { height: 130px; }
+}
+@media (max-width: 420px) {
+  [data-v="sleep"] .hd .nav { width: 100%; flex-wrap: nowrap; }
+  [data-v="sleep"] .hd .nav button { padding-inline: 8px; flex: 1 0 auto; }
+  .sleep-metrics { font-size: 11px; }
+  .sleep-metrics b { font-size: 16px; }
+  .sleep-metrics b small { font-size: 11px; }
+  .sleep-period h2 { font-size: 20px; }
+}

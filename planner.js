@@ -50,7 +50,7 @@ function resetDay() {
   filter = "all";
   hideDone = false;
 }
-function side() {
+function miniCalendar() {
   const m = miniMonth || (view == "month" && mv == "cal" ? ym : day.slice(0, 7)),
     first = parse(m + "-01"),
     offset = (first.getDay() + 6) % 7;
@@ -61,6 +61,10 @@ function side() {
       d = parse(k);
     return `<button data-a="go" data-k="${k}" class="${d.getMonth() != date ? "outside" : ""} ${day === k ? "picked" : ""} ${k == TODAY ? "current" : ""}" aria-label="${k}" ${k === TODAY ? 'aria-current="date"' : ""}>${d.getDate()}</button>`;
   }).join("");
+  return `<section class="miniCal"><div class="pair"><strong aria-live="polite">${MON[date]} ${first.getFullYear()}</strong><button data-do="prevMonth" aria-label="Earlier month">${CL}</button><button data-do="nextMonth" aria-label="Later month">${CR}</button></div>
+ <div class="dates">${DOW.map((d) => `<span>${d[0]}</span>`).join("")}${calendar}</div></section>`;
+}
+function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
   $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div>
@@ -74,8 +78,7 @@ function side() {
  ]
    .map(nav)
    .join("")}
- <section class="miniCal"><div class="pair"><strong>${MON[date]} ${first.getFullYear()}</strong><button data-do="prevMonth" aria-label="Earlier month">${CL}</button><button data-do="nextMonth" aria-label="Later month">${CR}</button></div>
- <div class="dates">${DOW.map((d) => `<span>${d[0]}</span>`).join("")}${calendar}</div></section>
+ ${miniCalendar()}
  <div class="sp"></div><div class="sideEnd">${acct()}${nav(["theme", "Settings", "gear"])}${iconBtn("mode", "Switch color theme", document.documentElement.dataset.theme == "light" ? "sleep" : "sun")}</div>`;
   if ($("acctbox")) $("acctbox").innerHTML = acct();
 }
@@ -92,15 +95,24 @@ function progress(tasks, habits) {
     p = total ? Math.round((100 * (a + b)) / total) : 0;
   const from = pp[day] ?? p;
   pp[day] = p;
-  return `<section class="panorama" data-scene="${dashboardScene()}"><div class="dial" role="progressbar" aria-label="Daily progress" aria-valuenow="${p}">
- <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="fill" cx="50" cy="50" r="44" pathLength="100" style="--p:${p};--old:${from};opacity:${p ? 1 : 0}"/></svg><strong>${p}%</strong></div>
- <div><h2>${p == 100 ? "Day complete" : "Daily progress"}</h2><div class="metrics"><span>${ic("today")}${a} of ${tasks.length} tasks</span><span>${ic("habits")}${b} of ${habits.length} habits</span></div></div></section>`;
+  const metric = (icon, done, count, label) =>
+    `<span>${ic(icon)} <b>${done}/${count}</b> ${label}${count === 1 ? "" : "s"}</span>`;
+  return `<section class="panorama" data-scene="${dashboardScene()}">
+ <div class="dial" role="progressbar" aria-label="Daily progress" aria-valuenow="${p}" style="--p:${p};--old:${from}">
+ <svg viewBox="0 0 200 200" aria-hidden="true">
+   <circle class="graduations" cx="100" cy="100" r="94" pathLength="100" stroke-dasharray=".21 .79"/>
+   <circle cx="100" cy="100" r="82"/>
+   <circle class="fill" cx="100" cy="100" r="82" pathLength="100"/>
+   <circle class="satellite" cx="182" cy="100" r="6"/>
+ </svg><strong>${p}%</strong><span>${p === 100 ? "Day complete" : "Daily progress"}</span></div>
+ <div class="metrics">${metric("today", a, tasks.length, "task")}${metric("habits", b, habits.length, "habit")}</div></section>`;
 }
 function taskLine(t) {
   const st = tState(t);
-  return `<div class="task ${t.d ? "dn" : ""}"><button class="ck" data-a="tg" data-i="${t.id}" aria-pressed="${!!t.d}" aria-label="Complete ${esc(t.t)}">${t.d ? CK : ""}</button>
- <button class="taskName" data-a="te" data-i="${t.id}"><span>${esc(t.t)} ${t.rid ? ic("habits") : ""}</span>
- ${t.s ? `<small>${ic("clock")}${t.s} – ${t.e} ${st == "live" ? "<b>Now</b>" : ""}</small>` : ""}</button>
+  return `<div class="task ${t.d ? "dn" : st === "live" ? "live" : ""}"><button class="ck" data-a="tg" data-i="${t.id}" aria-pressed="${!!t.d}" aria-label="Complete ${esc(t.t)}">${t.d ? CK : ""}</button>
+ <button class="taskName" data-a="te" data-i="${t.id}" aria-label="Edit ${esc(t.t)}${t.s ? `, ${t.s} to ${t.e}` : ""}">
+ <small>${t.s ? `<time>${t.s}</time><time>${t.e}</time>` : ic("clock")}</small>
+ <span>${st === "live" ? "<b>Now</b>" : ""}${esc(t.t)} ${t.rid ? ic("habits") : ""}</span></button>
  <span class="tag k${t.c}">${CATS[t.c][0]}</span>
  ${iconBtn("options", "Task options", "more", `data-id="${t.id}"`)}</div>`;
 }
@@ -110,7 +122,7 @@ function taskList(tasks) {
     un = shown.filter((t) => !t.s);
   const group = (title, icon, items) =>
     items.length
-      ? `<div class="group"><h3>${ic(icon)}${title}</h3>${items.map(taskLine).join("")}</div>`
+      ? `<div class="group"><h3 class="period-${icon}">${ic(icon)}${title}</h3>${items.map(taskLine).join("")}</div>`
       : "";
   const filtered = filter != "all" || hideDone;
   const content =
@@ -131,7 +143,8 @@ function taskList(tasks) {
           "sleep",
           sc.filter((t) => t.s >= "17:00"),
         );
-  return `<section class="card tasks"><div class="pair"><h2>Tasks</h2><div class="switch">${[
+  const remaining = tasks.filter((t) => !t.d).length;
+  return `<section class="card tasks"><div class="pair"><h2>Day plan</h2><span class="remaining">${tasks.length ? remaining ? remaining + " left" : "All done" : ""}</span><div class="switch">${[
     ["list", "List"],
     ["timeline", "Timeline"],
   ]
@@ -141,7 +154,7 @@ function taskList(tasks) {
  ${S.starter ? `<div class="starter">Starter plan<button data-do="keep">Keep</button><button data-do="remove">Clear examples</button></div>` : ""}
  ${filtered ? `<button class="chip reset" data-do="reset">${filter == "all" ? "All categories" : CATS[filter][0]}${hideDone ? " · Incomplete" : ""} ${ic("close")}</button>` : ""}
  ${content}${group("Anytime", "clock", un)}
- ${!shown.length ? `<p class="empty">${filtered ? "No tasks match these filters." : "Your plan is open. Add a task or pick a time on the timeline."}</p>` : ""}
+ ${!shown.length ? `<div class="open-day">${ic(filtered ? "tune" : "rise")}<h3>${filtered ? "No matching tasks" : "Your day is open"}</h3><button class="link" data-do="${filtered ? "reset" : "new"}">${filtered ? "Clear filters" : "Plan your first task"} ${CR}</button></div>` : ""}
  <form id="quick"><button type="button" data-do="quickEditor" aria-label="Add task" title="Add task" aria-haspopup="dialog">${ic("plus")}</button><input aria-label="Quick add task" id="quickTitle" data-k="${day}" maxlength="140" placeholder="Add a task" autocomplete="off" required><button type="submit">Add</button></form>
  </section>`;
 }
@@ -161,44 +174,85 @@ function checkin() {
     goal = wGoal(),
     h = S.sleep?.[day],
     mins = sMin(S.sleepT?.[day]) ?? Math.round(h * 60),
-    cur = S.mood[day];
-  return `<section class="card wellness"><div class="pair"><h2>Daily check-in</h2>${iconBtn("wellness", "Daily targets and history", "tune")}</div>
- <div class="pair subhead">${ic("smile")}Mood</div>
- <div class="faces">${moods.map((m, i) => `<button data-a="md" data-i="${i}" aria-pressed="${cur === i}">${face(i)}${m}</button>`).join("")}</div>
- <div class="pair subhead">${ic("drop")}Water<small>${fv(ml)} / ${fv(goal)}</small></div>
- <div class="waterline">${iconBtn("less", "Remove 250 ml", "minus", ml ? "" : "disabled")}
- <div class="glasses">${Array.from({ length: 8 }, (_, i) => {
-   const amount = Math.round(((i + 1) * goal) / 8),
-     level = Math.min(1, Math.max(0, (ml * 8) / goal - i));
-   return `<button data-do="amount" data-ml="${amount}" title="Set to ${amount} ml" aria-label="Set water to ${amount} ml"><svg viewBox="0 0 24 28"><path fill="var(--cup)" d="M3 3h18l-2.5 22h-13z"/><path fill="#5aabeb" stroke="none" d="M5 24H19L${19 + level * 2} ${24 - level * 20}H${5 - level * 2}Z"/></svg></button>`;
- }).join("")}</div>${iconBtn("more", "Add 250 ml", "plus")}</div>
- <div class="pair subhead">${ic("sleep")}Sleep<small>${h != null ? fd(mins) + " / " + sGoal() + " h" : ""}</small><button class="link" data-do="sleepLog">${h == null ? "Log sleep" : "Edit"} ${CR}</button></div></section>`;
+    cur = S.mood[day],
+    previous = document.querySelector(".glasses");
+  // The page is re-rendered after each check-in. Animate only glasses that changed on this day.
+  const level = (value, i) => Math.min(1, Math.max(0, (value * 8) / goal - i));
+  const before = previous?.dataset.day === day ? Number(previous.dataset.ml) : ml;
+  const water = Math.min(100, (ml / goal) * 100);
+  return `<section class="wellness">
+ <div class="mood-tile"><div class="pair"><h2>How are you feeling?</h2>${iconBtn("wellness", "Daily targets and history", "tune")}</div>
+ <div class="faces" role="group" aria-label="Mood">${moods.map((m, i) => `<button data-a="md" data-i="${i}" aria-pressed="${cur === i}">${face(i)}${m}</button>`).join("")}</div></div>
+ <section class="hydration">
+   <h2>${ic("drop")}Water</h2>
+   <div class="reading"><b>${fv(ml)}</b> / ${fv(goal)}</div>
+   <div class="glasses" data-day="${day}" data-ml="${ml}">${Array.from({ length: 8 }, (_, i) => {
+     const amount = Math.round(((i + 1) * goal) / 8),
+       old = level(before, i),
+       fill = level(ml, i);
+     return `<button data-do="amount" data-ml="${amount}" title="Set to ${amount} ml" aria-label="Set water to ${amount} ml">
+       <svg viewBox="0 0 24 30" aria-hidden="true"><path d="M2.5 3h19l-2.7 24H5.2z" fill="var(--cup)"/>
+       <path class="liquid${old === fill ? "" : " changed"}" style="--from:${100 - old * 100}%;--to:${100 - fill * 100}%" d="M4 6h16l-2.3 19.5H6.3z"/></svg></button>`;
+   }).join("")}</div>
+   <div class="water-adjust">${iconBtn("less", "Remove 250 ml", "minus", ml ? "" : "disabled")}<span>250 ml</span>${iconBtn("more", "Add 250 ml", "plus")}</div>
+   <svg class="tide" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true" style="--level:${water}%">
+     <path d="M0 64 Q60 29 145 53 T300 24V105H0Z"/><path d="M0 58 Q70 85 158 51 T300 36V105H0Z"/>
+     <path d="M0 74 Q50 97 165 62 T300 56V105H0Z"/>
+   </svg>
+ </section>
+ <section class="rest-tile">
+   <h2>${ic("sleep")}Sleep</h2>
+   <svg class="luna" viewBox="0 0 130 120" aria-hidden="true">
+     <circle cx="70" cy="58" r="47" fill="none" stroke="currentColor" stroke-dasharray="1 5"/>
+     <path fill="currentColor" d="M79 25a34 34 0 1 0 24 43A32 32 0 0 1 79 25Z"/>
+     <path fill="#fff" d="M92 31q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10M26 71q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7M108 14l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+     <ellipse cx="70" cy="60" rx="62" ry="11" transform="rotate(-30 70 60)" fill="none" stroke="currentColor"/>
+   </svg>
+   <div class="reading">${h == null ? `<b>${sGoal()} h</b> goal` : `<b>${fd(mins)}</b><span>Goal · ${sGoal()} h</span>`}</div>
+   <button class="link" data-do="sleepLog">${h == null ? "Log sleep" : "Edit sleep"} ${CR}</button>
+ </section></section>`;
 }
 function habitsToday(hs) {
+  const week = Array.from({length: 7}, (_, i) => shift(day, i - 6));
   return `<section class="card routines"><div class="pair"><h2>Habits</h2>${iconBtn("newHabit", "Add habit", "plus")}</div>
- ${
-   hs
-     .map((h) => {
-       const done = !!S.hab[h.id + "|" + day],
-         s = hCur(h.id);
-       return `<div class="routine ${done ? "dn" : ""}"><button class="ck" data-a="hb" data-h="${h.id}" data-k="${day}" aria-label="Complete ${esc(h.n)}" aria-pressed="${done}">${done ? CK : ""}</button><button data-do="habit" data-id="${h.id}">${esc(h.n)}</button><small>${s ? ic("flame") + " " + s + "d" : hLab(h)}</small></div>`;
-     })
-     .join("") || '<button class="link" data-do="newHabit">Add a habit to this day</button>'
- }</section>`;
+ ${hs.length ? `<div class="week-labels" aria-hidden="true">${week.map(k => `<span>${DOW[(parse(k).getDay() + 6) % 7][0]}</span>`).join("")}</div>` : ""}
+ ${hs.map((h) => {
+   const done = !!S.hab[h.id + "|" + day],
+     s = hCur(h.id);
+   const history = week.map(k => {
+     const logged = !!S.hab[h.id + "|" + k];
+     const state = logged ? "done" : hSch(h,k) ? "open" : "off";
+     const label = k + (logged ? ", completed" : state === "off" ? ", not scheduled" : ", not checked");
+     return `<span class="${state}" role="img" aria-label="${label}" title="${label}"></span>`;
+   }).join("");
+   return `<div class="routine ${done ? "dn" : ""}"><button class="ck" data-a="hb" data-h="${h.id}" data-k="${day}" aria-label="Complete ${esc(h.n)}" aria-pressed="${done}">${done ? CK : ""}</button>
+   <button data-do="habit" data-id="${h.id}">${esc(h.n)}</button><small>${s ? ic("flame") + " " + s + "d" : hLab(h)}</small>
+   <div class="habit-week">${history}</div></div>`;
+ }).join("") || '<button class="link" data-do="newHabit">Add a habit to this day</button>'}
+ </section>`;
 }
 function vToday() {
   ensure(day);
   const tasks = S.tasks[day] || [],
     hs = S.habits.filter((h) => hSch(h, day)),
     d = parse(day);
-  return `<header class="dayhead"><h1>${day === TODAY ? "Today" : day === shift(TODAY, 1) ? "Tomorrow" : day === shift(TODAY, -1) ? "Yesterday" : "Day plan"}</h1>
- <div class="jump"><button data-a="pv" aria-label="Previous day">${CL}</button><button data-do="date">${DF[(d.getDay() + 6) % 7]}, ${MON[d.getMonth()]} ${d.getDate()}${day.slice(0, 4) != TODAY.slice(0, 4) ? ", " + d.getFullYear() : ""}</button><button data-a="nx" aria-label="Next day">${CR}</button></div>
- <div class="sp"></div><time class="localClock" id="localTime" title="Local time">${clockText()}</time>
- ${iconBtn("search", "Search Orbit (Ctrl + K)", "search")}<button class="primary" data-do="new">${ic("plus")}Add task</button></header>
- ${progress(tasks, hs)}${carryBanner()}
- <div class="layout"><div>${taskList(tasks)}
- <section class="card notes"><div class="pair"><h2>Daily note</h2>${ic("note")}</div><textarea id="nt" aria-label="Daily note" placeholder="Write a note for this day…">${esc(S.notes[day] || "")}</textarea></section></div>
- <aside>${checkin()}${habitsToday(hs)}${S.habits.some((h) => hDates(h.id).length) ? streakW() : ""}</aside></div>`;
+  const date = MON[d.getMonth()] + " " + d.getDate() + (day.slice(0,4) === TODAY.slice(0,4) ? "" : ", " + d.getFullYear());
+  return `<header class="dayhead">
+   <h1>${DF[(d.getDay() + 6) % 7]}, <span>${date}</span></h1>
+   <div class="jump"><button data-a="pv" aria-label="Previous day">${CL}</button>
+     <button popovertarget="dayPicker" aria-label="Open calendar">${ic("month")}</button>
+     <button data-a="nx" aria-label="Next day">${CR}</button>
+   </div>
+   <div id="dayPicker" popover>${miniCalendar()}<div class="pair"><button class="link" data-do="today">Today</button><button class="link" data-do="date">Go to date ${CR}</button></div></div>
+   <div class="sp"></div><time class="localClock" id="localTime" title="Local time">${clockText()}</time>
+   ${iconBtn("search", "Search Orbit (Ctrl + K)", "search")}<button class="primary" data-do="new">${ic("plus")}Add task</button>
+ </header>
+ ${carryBanner()}
+ <div class="layout">
+   <div class="overview">${progress(tasks, hs)}${checkin()}
+   <section class="notes"><div class="pair">${ic("note")}<h2>Daily note</h2></div><textarea id="nt" aria-label="Daily note" placeholder="Write a note for this day…">${esc(S.notes[day] || "")}</textarea></section></div>
+   <div class="agenda">${taskList(tasks)}${habitsToday(hs)}${S.habits.some((h) => hDates(h.id).length) ? streakW() : ""}</div>
+ </div>`;
 }
 // Calendar previews show recurring tasks without adding future records to storage.
 function previewTasks(k) {

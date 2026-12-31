@@ -222,10 +222,17 @@ const actions = {
   new: () => openEd(),
   quickEditor: () => openEd(null, null, $("quickTitle")),
   newHabit: () => editHabit(),
+  boardAdd: (d) => addBoardTask(document.querySelector(`.bin[data-c="${d.c}"]`)),
   habit: (d) => editHabit(d.id),
   sleepLog: logSleep,
   wellness: targets,
   search,
+  focusGoal: () => $("gi").focus(),
+  clearGoals() {
+    resetGoalFilters();
+    refreshGoals();
+    $("goalSearch").focus();
+  },
   newGoal() {
     if (!$("gi").value.trim()) return $("gi").focus();
     $("gi").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -336,7 +343,9 @@ function calendarShift(n) {
   const d = parse((miniMonth || (view == "month" && mv == "cal" ? ym : day.slice(0, 7))) + "-01");
   d.setMonth(d.getMonth() + n);
   miniMonth = iso(d).slice(0, 7);
-  side();
+  const picker = document.querySelector("#dayPicker:popover-open") || $("side");
+  document.querySelectorAll(".miniCal").forEach((cal) => (cal.outerHTML = miniCalendar()));
+  picker.querySelector(n < 0 ? "[data-do=prevMonth]" : "[data-do=nextMonth]").focus({preventScroll:true});
 }
 function gotoDay(k) {
   day = k;
@@ -482,8 +491,26 @@ if (FB_CONFIG)
   });
 render();
 
+function resetGoalFilters() {
+  $("goalSearch").value = "";
+  document.querySelectorAll("[data-filter-goal]").forEach(button =>
+    button.setAttribute("aria-pressed", button.dataset.filterGoal === "all"));
+}
+function refreshGoals() {
+  const filter = document.querySelector("[data-filter-goal][aria-pressed=true]").dataset.filterGoal;
+  $("goalResults").innerHTML = goalResults(filter, $("goalSearch").value, $("goalSort").value);
+}
 // The goal date is optional. Keep it on the trigger until the goal is submitted.
 function initGoalCalendar() {
+  $("goalSearch").oninput = refreshGoals;
+  $("goalSort").onchange = refreshGoals;
+  const filters = document.querySelectorAll("[data-filter-goal]");
+  filters.forEach(button => {
+    button.onclick = () => {
+      filters.forEach(other => other.setAttribute("aria-pressed", other === button));
+      refreshGoals();
+    };
+  });
   const trigger = $("gd"),
     panel = $("goalPicker");
   let cursor,

@@ -27,7 +27,7 @@ try:
         page.goto(f"http://127.0.0.1:{server.server_port}/")
         page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
         keys=page.evaluate("caches.keys()")
-        assert len(keys)==1 and keys[0].endswith("v20"),keys
+        assert len(keys)==1 and keys[0].endswith("v22"),keys
         cache=page.evaluate("""async () => {
           const c=await caches.open((await caches.keys())[0]);
           return (await c.keys()).map(r=>r.url);
@@ -43,7 +43,12 @@ try:
         page.wait_for_selector(".dial")
         assert page.get_by_text("Offline persistence",exact=True).count()
         assert page.evaluate("!guestRecovery && typeof parsePlan === 'function'")
-        print("PASS: v20 caches only the 26 allowlisted local URLs, including validation code; offline reload preserves tasks.")
+        page.goto(f"http://127.0.0.1:{server.server_port}/legal.html#privacy")
+        assert page.locator("#privacy").is_visible() and page.locator("#language").is_visible()
+        page.goto(f"http://127.0.0.1:{server.server_port}/account-deletion.html")
+        assert page.locator("#title").is_visible()
+        print("PASS: direct legal and support pages can be opened offline after installation.")
+        print("PASS: v22 caches only the 32 allowlisted local URLs, including validation code; offline reload preserves tasks.")
         browser.close()
 finally:
     server.shutdown()

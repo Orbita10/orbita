@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Orbita — Account and data requests</title>
+  <link rel="icon" href="assets/orbita-mark.svg">
+  <link rel="stylesheet" href="support.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="./"><img src="assets/orbita-mark.svg" alt="">Orbita</a>
+    <label><span id="language-label">Language</span>
+      <select id="language" aria-label="Language / Язык / Til"><option value="en">English</option><option value="ru">Русский</option><option value="uz">O‘zbekcha</option></select>
+    </label>
+  </header>
+  <main>
+    <h1 id="title">Account and data requests</h1>
+    <p class="muted" id="intro"></p>
+    <noscript><p>To request deletion of your Orbita account and associated cloud data, email <a href="mailto:orbita10.support@gmail.com">orbita10.support@gmail.com</a> from the address associated with your account. Support must verify ownership; sending an email does not complete deletion. Never send a password or access token. <a href="legal.html#privacy">Privacy notice</a>.</p></noscript>
+    <p id="availability" class="notice" role="status"></p>
+    <p id="support-address" hidden><a id="email-link"></a></p>
+    <section class="card" id="deletion">
+      <h2 id="delete-title"></h2><p id="delete-info"></p><p id="delete-details"></p>
+      <a class="primary" id="delete-link" hidden></a>
+    </section>
+    <section class="card" id="parent">
+      <h2 id="parent-title"></h2><p id="parent-info"></p><p id="parent-details"></p>
+      <a class="secondary" id="parent-link" hidden></a>
+    </section>
+    <section class="card" id="privacy">
+      <h2 id="privacy-title"></h2><p id="privacy-info"></p>
+      <a class="secondary" id="privacy-link" hidden></a>
+    </section>
+    <p class="muted" id="safe-data"></p>
+    <a href="legal.html" class="secondary" id="legal">Privacy and legal information</a>
+    <a href="./" class="secondary" id="back">Back to Orbita</a>
+  </main>
+  <script src="config.js"></script>
+  <script src="support-contact.js"></script>
+  <script src="support-page.js"></script>
+</body>
+</html>

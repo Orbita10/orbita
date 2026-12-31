@@ -1,0 +1,33 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; background: #f4f4f5; color: #202124; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem max(1rem,calc((100% - 760px)/2)); border-bottom: 1px solid #dadadd; background: white; }
+.brand { display:flex; align-items:center; gap:.65rem; text-decoration:none; color:inherit; font-size:1.2rem; font-weight:700; }
+.brand img { width: 40px; height:40px; }
+.top label { font-size:.82rem; display:flex; flex-direction:column; gap:.25rem; }
+select { padding:.5rem; border:1px solid #b2b2b8; border-radius:.5rem; background:transparent; color:inherit; }
+main { width:min(100% - 2rem,760px); margin:3rem auto; }
+h1 { font-size:clamp(1.8rem,5vw,2.8rem); margin:0 0 1rem; letter-spacing:-.04em; }
+h2 { margin:0 0 .75rem; font-size:1.2rem; }
+p { line-height:1.65; }
+.card { border:1px solid #d9d9dc; border-radius:1rem; padding:1.25rem; margin:1rem 0; background:white; }
+.muted { color:#5b5c66; }
+.notice { border-radius:.8rem; border:1px solid #d5a45b; background:#fff3dc; padding:.8rem 1rem; }
+.primary,.secondary { display:inline-block; border-radius:.55rem; padding:.7rem 1rem; color:inherit; font-weight:600; text-decoration:none; border:1px solid #bfc0c5; }
+.primary { background:#83d9c2; color:#063c31; border-color:#4b9b85; }
+[hidden] { display:none!important; }
+a:focus-visible,select:focus-visible { outline:3px solid #499d86; outline-offset:3px; }
+@media(prefers-color-scheme:dark){
+ :root{background:#101011;color:#efeff1}.top,.card{background:#1b1b1d;border-color:#3a3a40}
+ .muted{color:#b6b6c1}.notice{background:#302618;border-color:#8d6e40}.primary{background:#83d9c2;color:#063c31}
+ .secondary{border-color:#56565c}select{border-color:#65656c}
+}
+@media(max-width:500px){main{margin:1.6rem auto}.top label span{display:none}}
+.legal-nav { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:1.5rem 0; }
+.legal-nav a,main a:not(.primary):not(.secondary) { color:inherit; text-decoration:underline; text-underline-offset:.15em; }
+.card h3 { font-size:1.03rem; margin:1.5rem 0 .5rem; }
+.card li { line-height:1.6; margin:.5rem 0; }
+.card ul { padding-left:1.4rem; }
+.card[id] { scroll-margin-top:1rem; }
+.muted a { overflow-wrap:anywhere; }
+@media(max-width:500px){.top label span:not([hidden]){display:inline}.top{gap:.6rem}.primary,.secondary{margin-bottom:.4rem}}

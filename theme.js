@@ -94,13 +94,13 @@ const PALETTES = {
 function getPalette() {
   let value;
   try { value = localStorage.getItem("orbit-palette"); } catch {}
-  if (!value) value = document.cookie.match(/(?:^|; )orbit-palette=([^;]+)/)?.[1];
+  if (!value) try { value = document.cookie.match(/(?:^|; )orbit-palette=([^;]+)/)?.[1]; } catch {}
   return Object.hasOwn(PALETTES, value) ? value : "classic";
 }
 function setPalette(value) {
   if (!Object.hasOwn(PALETTES, value)) return;
   try { localStorage.setItem("orbit-palette", value); } catch {}
-  try { document.cookie = "orbit-palette=" + value + ";max-age=31536000;path=/;SameSite=Lax"; } catch {}
+  savePreferenceCookie("orbit-palette", value);
 }
 // Glass is a separate device preference. It never alters profile data.
 function getGlass() {
@@ -115,19 +115,25 @@ function getT() {
   try {
     t = localStorage.getItem("orbit-theme");
   } catch (e) {}
-  if (!t) {
+  if (!t) try {
     const m = document.cookie.match(/(?:^|; )orbit-theme=([^;]+)/);
     if (m) t = m[1];
-  }
+  } catch {}
   return t == "dark" || t == "light" ? t : "auto";
 }
+function savePreferenceCookie(key, value) {
+  // Preferences only. Never put an account ID, token or plan in a cookie.
+  try {
+    const secure = typeof location !== "undefined" && location.protocol === "https:" ? ";Secure" : "";
+    document.cookie = key + "=" + value + ";max-age=31536000;path=/;SameSite=Lax" + secure;
+  } catch {}
+}
 function setT(t) {
+  if (!["auto","dark","light"].includes(t)) return;
   try {
     localStorage.setItem("orbit-theme", t);
   } catch (e) {}
-  try {
-    document.cookie = "orbit-theme=" + t + ";max-age=31536000;path=/;SameSite=Lax";
-  } catch (e) {}
+  savePreferenceCookie("orbit-theme", t);
 }
 function applyTheme() {
   const p = getT(),

@@ -1,5 +1,23 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "Privacy notice": ["Политика конфиденциальности", "Maxfiylik siyosati"],
+ "Terms of use": ["Условия использования", "Foydalanish shartlari"],
+ "Cookies and storage": ["Cookie и хранилища", "Cookie va xotira"],
+ "Fees and refunds": ["Оплата и возвраты", "To‘lov va qaytarish"],
+ "Google sign-in connects your account and syncs your plan, including any wellness records you choose to enter. Read the privacy notice before connecting.": ["Вход через Google подключает аккаунт и синхронизирует план, включая записи о самочувствии, которые вы решите внести. Ознакомьтесь с политикой конфиденциальности перед подключением.", "Google orqali kirish akkauntingizni ulaydi va rejangizni, shu jumladan siz kiritgan salomatlik qaydlarini sinxronlaydi. Ulanishdan oldin maxfiylik siyosatini o‘qing."],
+
+ "Support and data requests": ["Поддержка и запросы по данным", "Yordam va ma’lumot so‘rovlari"],
+ "Before connecting a cloud account": ["Перед подключением облачного аккаунта", "Bulut akkauntini ulashdan oldin"],
+ "The guest planner works without an account. For this beta, teenagers can keep using guest mode while parental approval for cloud access is being prepared. Your answer is not saved or sent to Orbita.": ["Гостевой планировщик работает без аккаунта. В этой бете подростки могут продолжать пользоваться им, пока готовится родительское согласие для облачного доступа. Ответ не сохраняется и не отправляется в Orbita.", "Mehmon rejalashtiruvchisi akkauntsiz ishlaydi. Bu beta-versiyada o‘smirlar bulutga kirish uchun ota-ona roziligi tayyorlanguncha mehmon rejimidan foydalanishi mumkin. Javobingiz saqlanmaydi va Orbita’ga yuborilmaydi."],
+ "Your age range": ["Ваш возраст", "Yosh oralig‘ingiz"],
+ "Select your age range": ["Выберите возрастную категорию", "Yosh oralig‘ini tanlang"],
+ "Under 13": ["Младше 13 лет", "13 yoshdan kichik"],
+ "18 or older": ["18 лет и старше", "18 yosh va undan katta"],
+ "Prefer not to answer": ["Не хочу отвечать", "Javob bermaslikni afzal ko‘raman"],
+ "Parent or guardian: ask about cloud access": ["Родитель или опекун: узнать об облачном доступе", "Ota-ona yoki vasiy: bulutga kirish haqida so‘rash"],
+ "Cloud sign-in is unavailable for this selection.": ["Облачный вход для выбранной категории недоступен.", "Bu tanlov uchun bulutga kirish mavjud emas."],
+ "Continue": ["Продолжить", "Davom etish"],
+
  "This clears only your local guest plan. Signed-in accounts and downloaded backups are unchanged. Export a backup first.": ["Это очистит только локальный гостевой план. Аккаунты и скачанные резервные копии не изменятся. Сначала скачайте копию.", "Bu faqat mahalliy mehmon rejasini tozalaydi. Akkauntlar va yuklab olingan zaxira nusxalari o‘zgarmaydi. Avval nusxani yuklab oling."],
  "Processing account deletion…": ["Удаление аккаунта…", "Akkaunt o‘chirilmoqda…"],
  "Orbita account deleted.": ["Аккаунт Orbita удалён.", "Orbita akkaunti o‘chirildi."],

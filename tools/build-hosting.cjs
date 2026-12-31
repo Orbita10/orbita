@@ -2,7 +2,7 @@
 const fs = require("node:fs"), path = require("node:path");
 const root = path.join(__dirname, ".."), out = path.join(root, "dist");
 const files = [
-  "index.html", "config.js", "theme.js", "i18n.js", "security.js", "sync.js", "planner.js",
+  "index.html", "config.js", "support-contact.js", "account-deletion.html", "support.css", "support-page.js", "legal.html", "legal-page.js", "theme.js", "i18n.js", "security.js", "sync.js", "planner.js",
   "app.js", "actions.js", "sw.js", "manifest.webmanifest", "base.css", "orbit.css", "today.css",
   "planner.css", "habits.css", "goals.css", "sleep.css", "insights.css", "appearance.css",
   "assets/orbita-mark.svg", "assets/icon-192.png", "assets/icon-512.png",

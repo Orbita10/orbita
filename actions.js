@@ -393,6 +393,30 @@ document.addEventListener("keydown", (e) => {
 modal.addEventListener("click", (e) => {
   if (e.target === modal) modal.close();
 });
+function legalLinks() {
+  return `<div class="stp legal-links">${[["privacy","Privacy notice"],["terms","Terms of use"],["cookies","Cookies and storage"],["billing","Fees and refunds"]].map(([id,label]) => `<a class="chip" href="legal.html#${id}" target="_blank" rel="noopener noreferrer">${tr(label)}</a>`).join("")}</div>`;
+}
+function supportAction() {
+  return orbitaSupportEmail() ? `<div class="stp"><a class="chip" href="account-deletion.html" target="_blank" rel="noopener noreferrer">${tr("Support and data requests")}</a></div>` : "";
+}
+function openCloudEligibility() {
+  form(tr("Before connecting a cloud account"),
+    `<p>${tr("The guest planner works without an account. For this beta, teenagers can keep using guest mode while parental approval for cloud access is being prepared. Your answer is not saved or sent to Orbita.")}</p>
+    <label>${tr("Your age range")}<select id="ageRange" required><option value="">${tr("Select your age range")}</option><option value="under13">${tr("Under 13")}</option><option value="teen">13–17</option><option value="adult">${tr("18 or older")}</option><option value="skip">${tr("Prefer not to answer")}</option></select></label>
+    <p>${tr("Google sign-in connects your account and syncs your plan, including any wellness records you choose to enter. Read the privacy notice before connecting.")} <a class="link" href="legal.html#privacy" target="_blank" rel="noopener noreferrer">${tr("Privacy notice")}</a></p>
+    ${orbitaSupportEmail() ? `<p><a class="link" href="account-deletion.html#parent" target="_blank" rel="noopener noreferrer">${tr("Parent or guardian: ask about cloud access")}</a></p>` : ""}`,
+    tr("Continue"), () => {
+      const value = $("ageRange").value;
+      if (!value) return error(tr("Select your age range"));
+      modal.close();
+      if (value === "adult") void signIn(true);
+      else {
+        cloudAgeIneligible = true;
+        toast(tr("Cloud sign-in is unavailable for this selection."));
+      }
+    });
+}
+
 function accountDeletionAction() {
   return `<div class="stp"><button class="chip danger" data-a="deleteAccount" ${deletionBusy ? "disabled" : ""}>${tr(deletionState === "pending" || deletionState === "unknown" ? "Retry account deletion" : "Delete Orbita account")}</button></div>`;
 }
@@ -422,6 +446,8 @@ function privacyCard() {
     <p>${tr("Downloaded files are not encrypted. Sign-out does not remove guest data or previously downloaded files from this device.")}</p>
     ${user && dataAvailable() ? `<div class="stp"><button class="chip" data-a="exportPersonal">${tr("Export personal data")}</button>${button(tr("Clear cloud plan"), "erase", "chip danger")}</div>` : ""}
     ${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}
+    ${legalLinks()}
+    ${supportAction()}
   </section>`;
 }
 

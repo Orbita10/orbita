@@ -1,6 +1,8 @@
 // Google authentication and owner-scoped Firestore snapshots.
 // Signed-in data is memory-only; the separate guest key is the only active local dataset.
 const FB_CONFIG = window.FB_CONFIG || null;
+const CLOUD_AGE_NOTICE_ENABLED = window.ORBITA_CLOUD_AGE_NOTICE_ENABLED === true;
+let cloudAgeIneligible = false; // in-memory only, never uploaded or persisted
 const APP_CHECK_SITE_KEY = typeof window.ORBITA_APP_CHECK_SITE_KEY === "string" ? window.ORBITA_APP_CHECK_SITE_KEY.trim() : "";
 const ACCOUNT_DELETION_ENABLED = window.ORBITA_ACCOUNT_DELETION_ENABLED === true && !!APP_CHECK_SITE_KEY;
 let fb = null, user = null, authPhase = FB_CONFIG ? "starting" : "guest",
@@ -260,8 +262,16 @@ async function fbInit() {
     render();
   });
 }
-async function signIn() {
+async function signIn(ageConfirmed = false) {
   if (!fb || user || signInBusy || authPhase !== "guest") return;
+  if (CLOUD_AGE_NOTICE_ENABLED && !ageConfirmed) {
+    if (cloudAgeIneligible) {
+      toast(tr("Cloud sign-in is unavailable for this selection."));
+      return;
+    }
+    openCloudEligibility();
+    return;
+  }
   authErr = "";
   signInBusy = true;
   render();
@@ -373,6 +383,6 @@ function vProfile() {
   const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>${tr("Sign in with Google")}</button>`;
   const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>${tr("Retry sync")}</button>${ready && dirty && authPhase === 'account' ? ("<button class=\"chip\" data-a=\"ex\">"+tr("Export backup")+"</button>") + (syncMsg ? ("<button class=\"chip danger\" data-a=\"discardSignOut\">"+tr("Sign out without saving")+"</button>") : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" || deletionBusy ? "disabled" : ""}>${LO}${tr("Sign out")}</button></div>` :
     `<h2>${tr("Connect your Google account")}</h2><p>${tr("Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.")}</p>${google}${!FB_CONFIG ? ("<p class=\"mu\">"+tr("Google sign-in is not configured yet. You can keep using Orbita locally.")+"</p>") : !fb && authErr ? ("<button class=\"chip\" data-a=\"guestLocal\">"+tr("Continue with local guest data")+"</button>") : ""}`;
-  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}${cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid) ? `<p>${tr("The original cloud record is intact. Download a copy before attempting recovery.")}</p><button class="chip" data-a="recoverCloud">${tr("Download original cloud data")}</button>` : ""}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
+  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}${cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid) ? `<p>${tr("The original cloud record is intact. Download a copy before attempting recovery.")}</p><button class="chip" data-a="recoverCloud">${tr("Download original cloud data")}</button>` : ""}${legalLinks()}${orbitaSupportEmail() ? supportAction() : ""}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
   ${languagePicker()}${dataAvailable() ? ("<section class=\"card\"><h2>"+tr("Data &amp; privacy")+"</h2><p>"+tr("Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.")+"</p><button class=\"chip\" data-a=\"v\" data-v=\"theme\">"+tr("Open Settings")+"</button></section>") : ""}</div>`;
 }

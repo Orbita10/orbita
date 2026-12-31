@@ -412,33 +412,6 @@ h3 {
   background: #ff927f;
   color: var(--on);
 }
-.panorama {
-  --landscape: url(assets/dusk.png);
-  --shade: linear-gradient(90deg, #06132b70, transparent 55%);
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  background:
-    var(--shade),
-    #0d1c39 var(--landscape) center 57% / cover no-repeat;
-  border-radius: 16px;
-  height: clamp(150px, 12vw, 186px);
-  padding: 0 3%;
-  color: white;
-  margin-bottom: var(--gutter);
-}
-.panorama[data-scene="morning"] {
-  --landscape: url(assets/morning.png);
-}
-.panorama[data-scene="day"] {
-  --landscape: url(assets/day.png);
-}
-.panorama[data-scene="night"] {
-  --landscape: url(assets/night.png);
-}
-.panorama:is([data-scene="morning"], [data-scene="day"]) {
-  --shade: linear-gradient(90deg, #04152bc4, #04152b91 32%, transparent 64%);
-}
 .dial {
   width: 104px;
   aspect-ratio: 1;
@@ -471,12 +444,6 @@ h3 {
 }
 .dial[aria-valuenow="100"] strong {
   font-size: 23px;
-}
-.panorama h2 {
-  font-size: 24px;
-  letter-spacing: -0.035em;
-  margin-bottom: var(--space-2);
-  font-weight: 620;
 }
 .metrics {
   gap: var(--space-4);
@@ -1262,7 +1229,7 @@ body:has(dialog[open]) {
   .task {
     gap: 10px;
   }
-  .panorama {
+  .progress-card {
     gap: 16px;
   }
   .dial {
@@ -1378,21 +1345,6 @@ body:has(dialog[open]) {
   h2 {
     font-size: 18px;
   }
-  .panorama {
-    height: 124px;
-    border-radius: 14px;
-    margin-bottom: 16px;
-    padding: 16px;
-    gap: 15px;
-    background-position: 56% 57%;
-    background-image:
-      linear-gradient(90deg, #061631ba 8%, #06163191 48%, transparent 76%), var(--landscape);
-  }
-  .panorama:not([data-scene="night"]) {
-    background-image:
-      linear-gradient(90deg, #061631ba, #061631a6 min(220px, 68%), transparent min(340px, 96%)),
-      var(--landscape);
-  }
   .dial {
     width: 80px;
     height: 80px;
@@ -1402,10 +1354,6 @@ body:has(dialog[open]) {
   }
   .dial[aria-valuenow="100"] strong {
     font-size: 18px;
-  }
-  .panorama h2 {
-    font-size: 18px;
-    margin-bottom: 6px;
   }
   .metrics {
     flex-direction: column;
@@ -1566,12 +1514,9 @@ body:has(dialog[open]) {
   .primary {
     padding-inline: 12px;
   }
-  .panorama {
+  .progress-card {
     padding: 12px;
     gap: 12px;
-  }
-  .panorama h2 {
-    font-size: 16px;
   }
   .dial {
     width: 70px;
@@ -1582,9 +1527,6 @@ body:has(dialog[open]) {
   }
   .metrics {
     font-size: 12px;
-  }
-  .panorama {
-    background-position: 46% 57%;
   }
   .ctl {
     gap: 5px;
@@ -1934,7 +1876,7 @@ body:has(dialog[open]) #toast {
   }
 }
 
-/* Group navigation without changing the Orbit sidebar theme. */
+/* Group navigation without changing the Orbita sidebar theme. */
 .side .nav-label {
   margin: 10px 14px 3px;
   font-size: 11px;
@@ -1945,7 +1887,7 @@ body:has(dialog[open]) #toast {
 }
 @media (max-width: 1000px) { .side .nav-label { display: none; } }
 
-/* Profile uses Orbit's existing theme. No third-party avatar requests. */
+/* Profile uses Orbita's existing theme. No third-party avatar requests. */
 .side .profile-nav { flex-basis: 100%; min-width: 0; }
 .profile-nav > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-nav small { display: block; font-size: 10px; font-weight: 400; color: var(--mu); overflow: hidden; text-overflow: ellipsis; }

@@ -1,4 +1,4 @@
-/* Keep the shared navigation and fit the day plan beside the lake. */
+/* Keep shared navigation and the daily overview beside the plan. */
 #app[data-v="today"] {
   --tile: var(--sf);
   --tile-soft: var(--sf);
@@ -87,8 +87,8 @@
 .layout .icon { border-radius: 50%; }
 .layout .icon:hover { color: var(--tx); }
 
-/* The four original scenes retain their focal point on the right of the dial. */
-.overview .panorama {
+/* Theme-aware progress card and lightweight, animated black hole. */
+.overview .progress-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -98,13 +98,13 @@
   padding: 0 6%;
   gap: 14px;
   border-radius: var(--round);
-  background-image: linear-gradient(90deg,#04112ce8, #04112c80 37%,transparent 74%), var(--landscape);
-  background-position: 68% 54%;
+  background: radial-gradient(ellipse at 83% 42%, color-mix(in srgb,var(--ambient) 18%,var(--sf)), var(--sf) 62%);
+  color: var(--tx);
+  isolation: isolate;
+  overflow: hidden;
+  --planet-accent: var(--ac);
   margin: 0;
   container-type: inline-size;
-}
-.overview .panorama:is([data-scene="day"], [data-scene="morning"]) {
-  background-image: linear-gradient(90deg, #04112ce6, #04112ca8 39%, transparent 77%), var(--landscape);
 }
 .overview .dial {
   width: clamp(162px, 37cqw, 208px);
@@ -115,8 +115,8 @@
   align-items: center;
   gap: 5px;
 }
-.overview .dial svg { inset: 0; stroke-width: 6; stroke: #e4edff45; }
-.overview .dial .fill { stroke-linecap: round; }
+.overview .dial svg { inset: 0; stroke-width: 6; stroke: color-mix(in srgb,var(--tx) 20%,transparent); }
+.overview .dial .fill { stroke: var(--ac); stroke-linecap: round; }
 .overview .dial[aria-valuenow="0"] .fill { visibility: hidden; }
 .overview .dial strong {
   font-size: clamp(40px, 9.7cqw, 54px);
@@ -125,16 +125,53 @@
   font-weight: 570;
 }
 .overview .dial[aria-valuenow="100"] strong { font-size: clamp(33px, 8cqw, 44px); }
-.overview .dial span { font-size: 13px; font-weight: 490; color: #d5e1f6; }
+.overview .dial span { font-size: 13px; font-weight: 490; color: var(--mu); }
 .overview .metrics {
   gap: 12px;
-  color: #dee7fc;
+  color: var(--mu);
   flex-direction: row;
   font-size: 13px;
 }
-.overview .metrics span + span { padding-left: 12px; border-left: 1px solid #c1d3ef66; }
+.overview .metrics span + span { padding-left: 12px; border-left: 1px solid var(--bd); }
 .overview .metrics svg { width: 16px; height: 16px; margin-right: 1px; }
-.overview .metrics span:last-child svg { color: #88eacf; }
+.overview .metrics b { color: var(--tx); }
+.overview .metrics span:last-child svg { color: var(--planet-accent); }
+.overview .progress-card > :is(.dial,.metrics) { position: relative; z-index: 1; }
+/* The visual is decorative and cannot receive clicks, touches or focus. */
+.planet-model {
+  --orbit-glow: var(--ambient);
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+}
+.overview .progress-card .planet-model {
+  position: absolute; z-index: 0; right: 1%; top: 48%; width: 52%;
+  height: auto; max-height: 98%; transform: translateY(-50%);
+}
+:root[data-palette="classic"] .planet-model { --orbit-glow: #a3b8ba; }
+.orbit-track { fill: none; stroke: var(--orbit-glow); stroke-width: .85; opacity: .35; }
+.orbit-flow {
+  stroke-linecap: round; stroke-dasharray: 7 16 2 8 4 13; stroke-width: 1.5;
+  animation: orbit-flow 12s linear infinite;
+  animation-delay: var(--orbit-phase, 0s);
+}
+.flow-inner { stroke: #fff9ec; stroke-width: 1.8; opacity: .75; animation-duration: 9s; }
+.flow-middle { opacity: .62; animation-duration: 12s; }
+.flow-outer { opacity: .38; animation-duration: 16s; }
+@keyframes orbit-flow { to { stroke-dashoffset: -100; } }
+.planet-intro { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.planet-intro-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #171822 0, #050509 66%); }
+.planet-intro .planet-model { position: absolute; transform-origin: center; will-change: transform; }
+.planet-arriving .overview .planet-model { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .orbit-flow { animation: none; }
+}
+@container (max-width: 350px) {
+  .overview .progress-card .planet-model { width: 49%; right: 0; opacity: .85; }
+}
+@container (max-width: 260px) {
+  .overview .progress-card .planet-model { width: 40%; right: -2%; opacity: .7; }
+}
 
 /* Check-in tiles */
 .overview .wellness {
@@ -482,20 +519,20 @@
   .layout .hydration, .layout .rest-tile { padding: 14px; min-height: 188px; }
   .water-adjust { gap: 6px; }
   .hydration .glasses { gap: 2px; }
-  .overview .panorama { height: 234px; }
+  .overview .progress-card { height: 234px; }
   .agenda .routines { --history: 136px; }
 }
 @media (max-width: 1000px) {
   [data-v="today"] .pg { padding: 0 20px calc(92px + env(safe-area-inset-bottom)); }
   .dayhead .localClock { margin-right: 0; }
-  .overview .panorama { height: 234px; }
+  .overview .progress-card { height: 234px; }
   .mood-tile .faces button svg { width: 36px; height: 36px; }
 }
 @media (max-width: 840px) {
   [data-v="today"] .pg { max-width: 660px; padding-inline: 14px; --panel-pad: 16px; --gutter: 14px; }
   [data-v="today"] .layout { grid-template-columns: minmax(0,1fr); }
   .layout .overview, .layout .agenda { display: contents; }
-  .overview .panorama { grid-row: 1; height: 214px; }
+  .overview .progress-card { grid-row: 1; height: 214px; }
   .agenda .tasks { grid-row: 2; }
   .overview .wellness { grid-row: 3; }
   .agenda .routines { grid-row: 4; }
@@ -543,7 +580,7 @@
   .agenda .routines .pair { gap: 5px; }
   .agenda .routines h2 { font-size: 18px; }
   .mood-tile .faces { gap: 3px; }
-  .overview .panorama { background-position: 74% 54%; padding-left: 5%; }
+  .overview .progress-card { padding-left: 5%; }
   .overview .wellness { column-gap: 10px; }
   .layout .hydration, .layout .rest-tile { padding: 14px; }
   .reading { font-size: 12px; }

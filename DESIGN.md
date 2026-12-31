@@ -1,5 +1,5 @@
 ---
-name: "Orbit"
+name: "Orbita"
 description: "Daily planner with tasks, habits and wellness check-ins."
 colors:
   navy: "#111827"
@@ -136,27 +136,27 @@ components:
     typography: "{typography.progress-value}"
 ---
 
-# Orbit design system
+# Orbita design system
 
 ## Today
 
-**Premium Cosmic Minimalism** pairs a landscape with a time-based agenda. The landscape answers “How much have I finished?” The agenda answers “What’s next?” The clock, selected date and task creation controls stay outside the artwork.
+**Premium Cosmic Minimalism** pairs a progress card and orbit model with a time-based agenda. The progress card answers “How much have I finished?” The agenda answers “What’s next?” The clock, selected date and task creation controls stay outside the artwork.
 
 ### Composition
 
-On desktop, use a horizontal Orbit navigation bar above a single date row. The selected weekday has stronger weight than the month and day. Keep the calendar button between the day arrows. The mini-calendar opens from that button and includes Today and Go to date.
+On desktop, use a horizontal Orbita navigation bar above a single date row. The selected weekday has stronger weight than the month and day. Keep the calendar button between the day arrows. The mini-calendar opens from that button and includes Today and Go to date.
 
 Center a canvas up to 1392px wide with 4.2vw side padding bounded by 24px and 76px. Split available content space 46/54. Let each column grow independently so a long agenda never pushes the check-in below the task list.
 
-- **Left** — landscape, full-width mood selection, paired water and sleep controls, then an open note area.
+- **Left** — progress card, full-width mood selection, paired water and sleep controls, then an open note area.
 - **Right** — day plan, seven-day habit history, then the streak summary when history exists.
 - **1000px and below** — use the existing bottom navigation. Reserve room for it and the safe area.
-- **840px and below** — stack the landscape, day plan, check-in, habits, streak and note. Keep the date and actions on separate lines.
+- **840px and below** — stack the progress card, day plan, check-in, habits, streak and note. Keep the date and actions on separate lines.
 - **Narrow agendas** — move the category beneath the title when the task container has 395px or less available. Keep start times aligned and leave the options button visible.
 
 ### Color and type
 
-Use locally hosted Inter for the interface with tabular figures. Retain the original Orbit artwork and Manrope wordmark. Use 26–38px for desktop dates, 23px for the plan title, 18–20px for secondary headings and 14–15px for task names. Make the start time larger and brighter than the end time.
+Use locally hosted Inter for the interface with tabular figures. Retain the original Orbita artwork and Manrope wordmark. Use 26–38px for desktop dates, 23px for the plan title, 18–20px for secondary headings and 14–15px for task names. Make the start time larger and brighter than the end time.
 
 | Role | Dark | Light |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ Use 22px corners for major Today surfaces and gaps of 16–24px on desktop. Sepa
 
 ### Interactions and data
 
-- **Progress** — Preserve the four original scenes. Local time switches the view at 05:00, 10:00, 17:00 and 21:00. Keep the moon or sun visible to the right. The dial has 100 marks and a moving point. Divide completed tasks and scheduled habits by their combined total, round to a whole percentage and use zero for an empty day. Keep separate counts below the dial. Show “Day complete” at 100%.
+- **Progress** — Use a clear, single progress ring and counts on the left, with the lightweight turnable model on the right. Match the active palette and mode; support dragging, touch and keyboard.
 - **Day plan** — Group tasks by time. Use a time column, circular check, editable title, named category with colored dot and options menu. Show “Now” during an active task and a tick and strike-through on completion. Keep List and Timeline available. The plain plus opens the full editor with the draft. Enter saves an untimed task.
 - **Mood** — Keep five expressive faces with labels. Mark selection with a ring and heavier text. The controls icon opens daily targets and history.
 - **Water** — Divide the configured goal into eight selectable segments. Fill only the amount recorded, including partial segments. The plus and minus change the amount by 250 ml. The wave illustration is secondary to the numeric amount.
@@ -190,4 +190,4 @@ Load `today.css` after `base.css` and `orbit.css`. Keep the horizontal navigatio
 
 
 ### Layout refinement
-Keep the original navy, coral, light and dark surface tokens. Group the sidebar into Plan and Track. The daily dashboard retains its original two-column layout and lake artwork, with a single progress arc and a quiet sleep card that shows the recorded duration and target. Planner totals precede the calendar, week columns are separate, Goals has a dedicated creation and reflection column, and Insights begins with the rolling seven-day metrics. Habits radar and Sleep history remain intact; sleep day hit targets are enlarged.
+Keep the original navy, coral, light and dark surface tokens. Group the sidebar into Plan and Track. The daily dashboard retains its original two-column layout and theme-aware planet artwork, with a single progress arc and a quiet sleep card that shows the recorded duration and target. Planner totals precede the calendar, week columns are separate, Goals has a dedicated creation and reflection column, and Insights begins with the rolling seven-day metrics. Habits radar and Sleep history remain intact; sleep day hit targets are enlarged.

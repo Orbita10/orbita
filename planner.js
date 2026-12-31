@@ -68,10 +68,10 @@ function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
   if (!dataAvailable()) {
-    $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
+    $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbita</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
     return;
   }
-  $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div>
+  $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbita</div>
  <div class="nav-label">${tr("Plan")}</div>
  ${[
    ["today", tr("Today")],
@@ -89,12 +89,82 @@ function side() {
  ${miniCalendar()}
  <div class="sp"></div><div class="sideEnd">${acct()}${nav(["theme", tr("Settings"), "gear"])}${iconBtn("mode", tr("Switch color theme"), document.documentElement.dataset.theme == "light" ? "sleep" : "sun")}</div>`;
 }
-function dashboardScene(hour = new Date().getHours()) {
-  if (hour < 5 || hour >= 21) return "night";
-  if (hour < 10) return "morning";
-  if (hour < 17) return "day";
-  return "dusk";
+// One lightweight SVG: an event horizon, a tilted accretion disk and flowing light.
+function planetMarkup(id = "planet") {
+  const phase = -performance.now() / 1000;
+  return `<svg class="planet-model" viewBox="0 0 300 300" aria-hidden="true" focusable="false" style="--orbit-phase:${phase}s" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="${id}-halo"><stop offset=".40" stop-color="var(--orbit-glow)" stop-opacity=".06"/><stop offset=".59" stop-color="var(--orbit-glow)" stop-opacity=".24"/><stop offset="1" stop-color="var(--orbit-glow)" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}-core" cx="45%" cy="35%" r="68%"><stop stop-color="#15151b"/><stop offset=".72" stop-color="#050509"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <linearGradient id="${id}-rim" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--orbit-glow)" stop-opacity=".14"/><stop offset=".42" stop-color="var(--orbit-glow)"/><stop offset=".75" stop-color="#fff9ec"/><stop offset="1" stop-color="var(--orbit-glow)" stop-opacity=".20"/></linearGradient>
+    <radialGradient id="${id}-disk"><stop offset=".13" stop-color="var(--orbit-glow)" stop-opacity=".0"/><stop offset=".49" stop-color="var(--orbit-glow)" stop-opacity=".63"/><stop offset=".68" stop-color="var(--orbit-glow)" stop-opacity=".22"/><stop offset="1" stop-color="var(--orbit-glow)" stop-opacity="0"/></radialGradient>
+    <filter id="${id}-soft" x="-25%" y="-80%" width="150%" height="260%"><feGaussianBlur stdDeviation="4"/></filter>
+    <linearGradient id="${id}-stream"><stop stop-color="var(--orbit-glow)" stop-opacity="0"/><stop offset=".38" stop-color="var(--orbit-glow)" stop-opacity=".75"/><stop offset=".57" stop-color="#fff9ec"/><stop offset=".83" stop-color="var(--orbit-glow)" stop-opacity=".5"/><stop offset="1" stop-color="var(--orbit-glow)" stop-opacity="0"/></linearGradient>
+  </defs>
+  <circle cx="150" cy="150" r="119" fill="url(#${id}-halo)"/>
+  <g transform="rotate(25 150 150)">
+    <ellipse cx="150" cy="150" rx="146" ry="37" fill="url(#${id}-disk)"/>
+    <ellipse class="orbit-track" cx="150" cy="150" rx="143" ry="34" pathLength="100"/>
+    <ellipse class="orbit-track orbit-flow flow-outer" cx="150" cy="150" rx="128" ry="29" pathLength="100"/>
+    <ellipse class="orbit-track orbit-flow flow-middle" cx="150" cy="150" rx="108" ry="23" pathLength="100"/>
+  </g>
+  <circle cx="150" cy="150" r="66" fill="url(#${id}-core)"/>
+  <circle cx="150" cy="150" r="68" fill="none" stroke="var(--orbit-glow)" stroke-width="10" opacity=".38" filter="url(#${id}-soft)"/>
+  <circle cx="150" cy="150" r="67" fill="none" stroke="url(#${id}-rim)" stroke-width="3.5" opacity=".92"/>
+  <circle cx="150" cy="150" r="63" fill="none" stroke="url(#${id}-rim)" stroke-width="1.4"/>
+  <g transform="rotate(25 150 150)">
+    <path d="M5 150 A145 36 0 0 0 295 150" fill="none" stroke="var(--orbit-glow)" stroke-width="17" opacity=".36" filter="url(#${id}-soft)"/>
+    <path d="M10 150 A140 30 0 0 0 290 150" fill="none" stroke="url(#${id}-stream)" stroke-width="6" opacity=".28"/>
+    <path d="M8 150 A142 26 0 0 0 292 150" fill="none" stroke="url(#${id}-stream)" stroke-width="3" stroke-linecap="round"/>
+    <path class="orbit-track orbit-flow flow-inner" d="M14 150 A136 33 0 0 0 286 150" pathLength="100"/>
+    <path class="orbit-track orbit-flow flow-middle" d="M25 150 A125 18 0 0 0 275 150" pathLength="100"/>
+    <path class="orbit-track orbit-flow flow-outer" d="M4 150 A146 41 0 0 0 296 150" pathLength="100"/>
+  </g>
+</svg>`;
 }
+
+// The same SVG settles into its actual card rectangle. Never block input or restart on rerender.
+let planetIntroduced = false;
+function initPlanet() {
+  const svg = document.querySelector(".overview .planet-model");
+  if (!svg || planetIntroduced || document.hidden) return;
+  planetIntroduced = true;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !svg.animate) return;
+  const box = svg.getBoundingClientRect();
+  if (!box.width || box.bottom < 0 || box.top > innerHeight) return;
+  const overlay = document.createElement("div");
+  overlay.className = "planet-intro";
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.innerHTML = '<div class="planet-intro-shade"></div>' + planetMarkup("intro-planet");
+  const visual = overlay.querySelector(".planet-model");
+  const shade = overlay.firstElementChild;
+  visual.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;--orbit-glow:${getComputedStyle(svg).getPropertyValue("--orbit-glow")}`;
+  const x = innerWidth / 2 - box.left - box.width / 2;
+  const y = innerHeight / 2 - box.top - box.height / 2;
+  const scale = Math.max(1.5, Math.min(innerWidth, innerHeight) * .88 / box.width);
+  document.body.append(overlay);
+  document.body.classList.add("planet-arriving");
+  const options = {duration: 1750, fill: "forwards"};
+  shade.animate([{opacity:1, offset:0},{opacity:1, offset:.24},{opacity:0}], {...options,easing:"ease-in-out"});
+  const travel = visual.animate([
+    { transform:`translate(${x - 25}px,${y + 10}px) scale(${scale * 1.24}) rotate(-12deg)`, offset:0, easing:"ease-out" },
+    { transform:`translate(${x}px,${y}px) scale(${scale}) rotate(-4deg)`, offset:.28, easing:"cubic-bezier(.22,.78,.18,1)" },
+    { transform:"none", offset:1 }
+  ], options);
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const finish = () => {
+    overlay.remove();
+    document.body.classList.remove("planet-arriving");
+    for (const event of ["resize","pointerdown","keydown","scroll"]) window.removeEventListener(event, finish, true);
+    document.removeEventListener("visibilitychange", finish);
+    motion.removeEventListener("change", finish);
+  };
+  travel.onfinish = finish;
+  for (const event of ["resize","pointerdown","keydown","scroll"]) window.addEventListener(event, finish, {capture:true,passive:true,once:true});
+  document.addEventListener("visibilitychange", finish, {once:true});
+  motion.addEventListener("change", finish, {once:true});
+}
+
 function progress(tasks, habits) {
   const a = tasks.filter((t) => t.d).length,
     b = habits.filter((h) => S.hab[h.id + "|" + day]).length;
@@ -104,7 +174,7 @@ function progress(tasks, habits) {
   pp[day] = p;
   const metric = (icon, done, count, label) =>
     `<span>${ic(icon)} <b>${done}/${count}</b> ${countLabel(count,label,label+"s")}</span>`;
-  return `<section class="panorama" data-scene="${dashboardScene()}">
+  return `<section class="progress-card">${planetMarkup()}
  <div class="dial" role="progressbar" aria-label="${tr("Daily progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" style="--p:${p};--old:${from}">
  <svg viewBox="0 0 200 200" aria-hidden="true">
    <circle cx="100" cy="100" r="87"/>
@@ -250,7 +320,7 @@ function vToday() {
    </div>
    <div id="dayPicker" popover>${miniCalendar()}<div class="pair"><button class="link" data-do="today">${tr("Today")}</button><button class="link" data-do="date">${tr("Go to date")} ${CR}</button></div></div>
    <div class="sp"></div><time class="localClock" id="localTime" title="${tr("Local time")}">${clockText()}</time>
-   ${iconBtn("search", tr("Search Orbit (Ctrl + K)"), "search")}<button class="primary mint-action" data-do="new">${ic("plus")}${tr("Add task")}</button>
+   ${iconBtn("search", tr("Search Orbita (Ctrl + K)"), "search")}<button class="primary mint-action" data-do="new">${ic("plus")}${tr("Add task")}</button>
  </header>
  ${carryBanner()}
  <div class="layout">

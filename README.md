@@ -1,10 +1,10 @@
-# Orbit
+# Orbita
 
-Orbit is a daily planner with tasks, recurring schedules, habits, sleep, water, mood, notes, goals and progress reports. The web app runs without a build step.
+Orbita is a daily planner with tasks, recurring schedules, habits, sleep, water, mood, notes, goals and progress reports. The web app runs without a build step.
 
 ## Hosting
 
-1. Extract Orbit-hosting.zip. Publish the contents so index.html sits at the top of the directory you serve. Keep the assets folder and the other files next to it.
+1. Extract Orbita-hosting.zip. Publish the contents so index.html sits at the top of the directory you serve. Keep the assets folder and the other files next to it.
 2. Use a static HTTPS host that serves JavaScript, CSS, images, web fonts and web manifests with their standard MIME types. Relative URLs support hosting at either a domain root or a subdirectory.
 3. Visit the hosted URL online once to cache the app. The browser can then reopen the same URL offline. When publishing an update, increment the version suffix of cacheKey in sw.js. Close older open tabs before testing the update.
 
@@ -23,7 +23,7 @@ The app uses a dedicated orbit-guest-v3 storage key. The historical orbit-v2 key
 - Select a time on the timeline to create a scheduled task. Use a task’s menu to move it, duplicate it or end a recurring series.
 - The progress ring counts each scheduled habit and task once. Wellness entries are tracked separately. Use the check-in settings to change sleep and water targets.
 - Planner offers Calendar and Week views. Any existing backlog appears in Week until the last task is moved or removed. Drag tasks or use the move buttons to reschedule them.
-- The dashboard follows the device clock. Morning starts at 05:00, daytime at 10:00, sunset at 17:00 and night at 21:00. These are fixed local hours. Orbit does not request your location.
+- The progress card shows a theme-aware black hole with gently flowing rings. A brief entrance moves it into the card on the first Today view; input skips the entrance, and reduced-motion preferences disable both animations. The visual is decorative and has no manual controls.
 - Use the circular dots in Habits to record a day and in Sleep to select a night. For goal deadlines, click Target date and use the month heading to jump between years. Arrow keys move by day or week, Page Up and Page Down change the month, and Enter selects a date.
 
 ## Data and accounts
@@ -35,7 +35,7 @@ The Profile tab supports Google sign-in once Firebase is configured. The active 
 ### Firebase setup and verified project
 1. The existing Firebase project `orbit-f608c` and web app Orbita are configured in `config.js` with the public Web SDK identifiers (no private key).
 2. Verified in Firebase Console: Google is enabled and `orbita10.github.io` is already an authorized domain. No authentication settings were changed.
-3. Verified existing Firestore database has owner-only rules; its production Rules Playground denied anonymous and other-user reads and allowed the matching owner UID. No actual user documents were accessed and no production rules were changed. The proposed stricter `firestore.rules` additionally limits document shape and size, denies listing/deletion, and enforces increasing versions. Deploy only after confirming compatibility with any older Orbit clients sharing this project.
+3. Verified existing Firestore database has owner-only rules; its production Rules Playground denied anonymous and other-user reads and allowed the matching owner UID. No actual user documents were accessed and no production rules were changed. The proposed stricter `firestore.rules` additionally limits document shape and size, denies listing/deletion, and enforces increasing versions. Deploy only after confirming compatibility with any older Orbita clients sharing this project.
 4. Test permissions with Firebase's Firestore emulator/Rules Playground before production. Validate denied reads/writes for unauthenticated visitors and a different authenticated UID. Then verify real Google sign-in and sign-out with two disposable accounts, including concurrent saves, reload and a disconnected network.
 5. The configured preview initializes the real Firebase Web SDK and enables the sign-in button. Do not publish to GitHub before owner approval. Real Google OAuth on the authorized published domain and a separate disposable live Google account still require a final check.
    
@@ -47,9 +47,9 @@ See https://firebase.google.com/docs/auth/web/google-signin and https://firebase
 - planner.js builds the daily plan and navigation. actions.js manages dialogs, search, backups and check-ins.
 - app.js contains shared state, date logic, planner boards, habits, sleep, insights and goals. sync.js contains optional Firebase code.
 - base.css and orbit.css hold shared components and responsive styles.
-- assets contains the original Orbit mark drawn for this edition, its rendered app icons, four landscape illustrations and Manrope with its license.
+- assets contains the original Orbita mark drawn for this edition, its rendered app icons, locally hosted fonts and Manrope with its license.
 
 For future design work, keep PRODUCT.md, DESIGN.md, .impeccable/design.json and .impeccable/surfaces/ in the development workspace. The hosting ZIP contains runtime files only.
 ## Local verification
 
-With Node.js available, run `node tools/preview.cjs` from the project root and open [Orbit](http://127.0.0.1:4187/). For the optional browser checks, install `playwright-core@1.55.0` in a development environment with Edge installed and run `node tools/smoke.cjs` while the preview is running. The tests use an isolated browser profile and save screen captures to test-results.
+With Node.js available, run `node tools/preview.cjs` from the project root and open [Orbita](http://127.0.0.1:4187/). For the optional browser checks, install `playwright-core@1.55.0` in a development environment with Edge installed and run `node tools/smoke.cjs` while the preview is running. The tests use an isolated browser profile and save screen captures to test-results.

@@ -22,7 +22,7 @@ const I = {
     '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>',
   clear: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
 };
-// Use a new, exclusively guest-owned key. Older Orbit builds could put signed-in
+// Use a new, exclusively guest-owned key. Older Orbita builds could put signed-in
 // snapshots in orbit-v2, so never auto-load or merge that legacy key.
 const K = "orbit-guest-v3",
   LEGACY_GUEST_KEY = "orbit-v2",
@@ -357,6 +357,7 @@ function render() {
                 ? vGoals()
                 : vHabits()) +
     "</div>";
+  if (view === "today") initPlanet();
   if (view === "goals") initGoalCalendar();
   if (view === "insights") initInsightTrend();
   if ($("quickTitle") && quickDraft && $("quickTitle").dataset.k === day)
@@ -492,14 +493,14 @@ document.addEventListener("click", (e) => {
       t.mv = 1;
     });
   } else if (a == "ex") {
-    downloadBackup(JSON.stringify(S), "orbit-backup-" + TODAY + ".json");
+    downloadBackup(JSON.stringify(S), "orbita-backup-" + TODAY + ".json");
     return;
   } else if (a == "legacyBackup") {
     // Never automatically load legacy data; export is an explicit local action.
     if (!user && authPhase === "guest") {
       try {
         const raw = localStorage.getItem(LEGACY_GUEST_KEY);
-        if (raw) downloadBackup(raw, "orbit-legacy-local-backup-" + TODAY + ".json");
+        if (raw) downloadBackup(raw, "orbita-legacy-local-backup-" + TODAY + ".json");
       } catch { toast(tr("Legacy backup is unavailable.")); }
     }
     return;
@@ -1631,8 +1632,6 @@ function clockText() {
   return new Date().toTimeString().slice(0, 8);
 }
 function tick() {
-  const banner = document.querySelector(".panorama");
-  if (banner && banner.dataset.scene !== dashboardScene()) banner.dataset.scene = dashboardScene();
   const t = iso(new Date());
   if (t == TODAY) {
     if (

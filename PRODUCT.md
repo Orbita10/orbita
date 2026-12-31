@@ -7,7 +7,7 @@ web
 People planning their day and keeping habits and wellness in view alongside tasks.
 
 ## Product Purpose
-Orbit combines scheduling, recurring tasks, habits, sleep, hydration, mood, goals and insights. The daily plan leads.
+Orbita combines scheduling, recurring tasks, habits, sleep, hydration, mood, goals and insights. The daily plan leads.
 
 ## Operating Context
 The existing daily tracker stores data in the browser with optional Firebase sync and JSON backups. Prepare separate files for hosting. No deployment provider or credentials supplied.

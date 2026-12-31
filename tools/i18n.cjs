@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const store=new Map(), events=new Map();
 const element={addEventListener(){},querySelector(){return null},querySelectorAll(){return[]},setAttribute(){},classList:{toggle(){}}};
 const doc={getElementById(){return element},querySelector(){return null},querySelectorAll(){return[]},addEventListener(name,cb){events.set(name,[...(events.get(name)||[]),cb])},documentElement:{dataset:{theme:"dark"}},activeElement:null};
-const ctx=vm.createContext({document:doc,window:{FB_CONFIG:{projectId:"test"},addEventListener(){}},navigator:{},location:{protocol:"file:"},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))},console,Date,Intl,setTimeout:()=>0,clearTimeout(){},matchMedia:()=>({matches:false}),queueMicrotask(){}});
+const ctx=vm.createContext({document:doc,window:{FB_CONFIG:{projectId:"test"},addEventListener(){}},navigator:{},location:{protocol:"file:"},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))},console,Date,Intl,performance,setTimeout:()=>0,clearTimeout(){},matchMedia:()=>({matches:false}),queueMicrotask(){}});
 const run=s=>vm.runInContext(s,ctx);
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 for(const file of ["i18n.js","sync.js","planner.js","app.js"])run(read(file));

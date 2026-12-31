@@ -288,9 +288,9 @@ const translations = {
   "Цели",
   "Maqsadlar"
  ],
- "Google sign-in is not configured yet. You can keep using Orbit locally.": [
-  "Вход через Google ещё не настроен. Orbit доступен локально.",
-  "Google orqali kirish hali sozlanmagan. Orbit’dan mahalliy foydalanish mumkin."
+ "Google sign-in is not configured yet. You can keep using Orbita locally.": [
+  "Вход через Google ещё не настроен. Orbita доступен локально.",
+  "Google orqali kirish hali sozlanmagan. Orbita’dan mahalliy foydalanish mumkin."
  ],
  "Habit consistency radar": [
   "Диаграмма регулярности привычек",
@@ -456,9 +456,9 @@ const translations = {
   "Сейчас",
   "Hozir"
  ],
- "Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.": [
-  "Старые версии Orbit использовали общий ключ браузера. Эти записи хранятся отдельно и не загружаются в новый гостевой профиль или аккаунт Google. При необходимости скачайте копию. На общем устройстве после скачивания удалите её.",
-  "Eski Orbit versiyalarida umumiy brauzer kaliti ishlatilgan. Yozuvlar alohida saqlanadi va yangi mehmon yoki Google akkauntiga yuklanmaydi. Kerak bo‘lsa nusxani yuklab oling. Umumiy qurilmadan keyin uni o‘chiring."
+ "Older Orbita versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.": [
+  "Старые версии Orbita использовали общий ключ браузера. Эти записи хранятся отдельно и не загружаются в новый гостевой профиль или аккаунт Google. При необходимости скачайте копию. На общем устройстве после скачивания удалите её.",
+  "Eski Orbita versiyalarida umumiy brauzer kaliti ishlatilgan. Yozuvlar alohida saqlanadi va yangi mehmon yoki Google akkauntiga yuklanmaydi. Kerak bo‘lsa nusxani yuklab oling. Umumiy qurilmadan keyin uni o‘chiring."
  ],
  "Open": [
   "Открыть",
@@ -540,9 +540,9 @@ const translations = {
   "Заменить текущие данные:",
   "Joriy ma’lumotlarni almashtirish:"
  ],
- "Reset Orbit": [
-  "Сброс Orbit",
-  "Orbit’ni tiklash"
+ "Reset Orbita": [
+  "Сброс Orbita",
+  "Orbita’ni tiklash"
  ],
  "Retry sync": [
   "Повторить синхронизацию",
@@ -852,9 +852,9 @@ const translations = {
   "Все цели выполнены",
   "Barcha maqsadlar bajarildi"
  ],
- "Allow pop-ups for Orbit and try again.": [
-  "Разрешите всплывающие окна Orbit и повторите попытку.",
-  "Orbit uchun qalqib chiquvchi oynalarga ruxsat bering va qayta urining."
+ "Allow pop-ups for Orbita and try again.": [
+  "Разрешите всплывающие окна Orbita и повторите попытку.",
+  "Orbita uchun qalqib chiquvchi oynalarga ruxsat bering va qayta urining."
  ],
  "Another device changed your data. Export a backup before reloading.": [
   "Данные изменены на другом устройстве. Экспортируйте копию перед перезагрузкой.",
@@ -956,9 +956,9 @@ const translations = {
   "Достигнут лимит облачного хранилища. Экспортируйте копию.",
   "Bulut xotirasi limiti tugadi. Zaxirani eksport qiling."
  ],
- "Could not read this file. Choose an Orbit JSON backup.": [
-  "Не удалось прочитать файл. Выберите резервную копию Orbit JSON.",
-  "Fayl o‘qilmadi. Orbit JSON zaxirasini tanlang."
+ "Could not read this file. Choose an Orbita JSON backup.": [
+  "Не удалось прочитать файл. Выберите резервную копию Orbita JSON.",
+  "Fayl o‘qilmadi. Orbita JSON zaxirasini tanlang."
  ],
  "Could not remove the local backup.": [
   "Не удалось удалить локальную копию.",
@@ -1272,9 +1272,9 @@ const translations = {
   "Открыть день",
   "Kunni ochish"
  ],
- "Orbit user": [
-  "Пользователь Orbit",
-  "Orbit foydalanuvchisi"
+ "Orbita user": [
+  "Пользователь Orbita",
+  "Orbita foydalanuvchisi"
  ],
  "Overdue": [
   "Просрочено",
@@ -1376,13 +1376,13 @@ const translations = {
   "Сохранение изменений…",
   "O‘zgarishlar saqlanmoqda…"
  ],
- "Search Orbit": [
-  "Поиск в Orbit",
-  "Orbit’da qidirish"
+ "Search Orbita": [
+  "Поиск в Orbita",
+  "Orbita’da qidirish"
  ],
- "Search Orbit (Ctrl + K)": [
-  "Поиск в Orbit (Ctrl + K)",
-  "Orbit’da qidirish (Ctrl + K)"
+ "Search Orbita (Ctrl + K)": [
+  "Поиск в Orbita (Ctrl + K)",
+  "Orbita’da qidirish (Ctrl + K)"
  ],
  "Select a day below to log sleep and start your weekly trend.": [
   "Выберите день ниже, чтобы записать сон и начать недельный график.",
@@ -1660,9 +1660,9 @@ const translations = {
   "Хранилище недоступно. Экспортируйте копию в настройках перед закрытием страницы.",
   "Xotira mavjud emas. Sahifani yopishdan avval sozlamalardan zaxira nusxasini eksport qiling."
  ],
- "Enable JavaScript to use Orbit.": [
-  "Включите JavaScript для работы Orbit.",
-  "Orbit ishlashi uchun JavaScript’ni yoqing."
+ "Enable JavaScript to use Orbita.": [
+  "Включите JavaScript для работы Orbita.",
+  "Orbita ishlashi uchun JavaScript’ni yoqing."
  ],
  "Language": [
   "Язык",
@@ -1672,9 +1672,9 @@ const translations = {
   "Выберите язык интерфейса",
   "Interfeys tilini tanlang"
  ],
- "Orbit — Daily planner": [
-  "Orbit — Планировщик дня",
-  "Orbit — Kunlik rejalashtirgich"
+ "Orbita — Daily planner": [
+  "Orbita — Планировщик дня",
+  "Orbita — Kunlik rejalashtirgich"
  ],
  "task": [
   "задача",
@@ -1795,7 +1795,7 @@ function countLabel(n, one, many) {
 }
 function applyLanguage() {
   document.documentElement.lang = orbitLanguage;
-  document.title = tr("Orbit — Daily planner");
+  document.title = tr("Orbita — Daily planner");
   const warning = document.getElementById("warning");
   if (warning) warning.textContent = tr("Storage unavailable. Export a backup in Settings before closing this page.");
   document.getElementById("side")?.setAttribute("aria-label", tr("Main"));

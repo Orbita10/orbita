@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-30T16:24:51.6932503Z",
-  "title": "Design System: Orbit",
+  "title": "Design System: Orbita",
   "extensions": {
     "colorMeta": {
       "navy": {
@@ -433,10 +433,10 @@
     }
   ],
   "narrative": {
-    "northStar": "A day by the lake",
-    "overview": "The sun over the lake, the orbit mark and the progress ring share a circular shape. The scene sits behind the day's totals. Below it, thin lines separate the tasks so the eye can follow the times down the page.\n\nNavy anchors navigation across both themes. Coral marks a choice or an action, from the date on the calendar to a completed task. The plan has the widest column, with shorter check-ins alongside it.",
+    "northStar": "A day in orbit",
+    "overview": "The animated black hole, orbit mark and progress ring share a circular shape. The planet sits beside the day's totals. Below it, thin lines separate the tasks so the eye can follow the times down the page.\n\nNavy anchors navigation across both themes. Coral marks a choice or an action, from the date on the calendar to a completed task. The plan has the widest column, with shorter check-ins alongside it.",
     "keyCharacteristics": [
-      "One panorama for the whole day.",
+      "One progress card for the whole day.",
       "Manrope with aligned numerals for times and totals.",
       "Circular task and habit checks, with daily activity shown as dots."
     ],

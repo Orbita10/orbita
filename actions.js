@@ -160,7 +160,7 @@ function targets() {
 }
 function search() {
   form(
-    tr("Search Orbit"),
+    tr("Search Orbita"),
     ("<input type=\"search\" id=\"query\" placeholder=\""+tr("Find tasks, habits, notes or goals")+"\" aria-label=\""+tr("Search")+"\"><div class=\"results\" id=\"results\"></div>"),
     null,
   );
@@ -408,12 +408,12 @@ function vTheme() {
     </button></section>
  <section class="card"><h2>${tr("Backups")}</h2><p>${user ? tr("Your Google account stores its own private data in the cloud. Export a backup for a separate copy.") : tr("Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account.")}</p>
  <div class="stp"><button class="chip" data-a="ex">${tr("Export backup")}</button><button class="chip" data-a="im">${tr("Import backup")}</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
- ${hasLegacyGuestBackup() ? `<section class="card"><h2>${tr("Previous local backup")}</h2><p>${tr("Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.")}</p><div class="stp"><button class="chip" data-a="legacyBackup">${tr("Download old backup")}</button><button class="chip danger" data-a="legacyDelete">${tr("Remove old backup")}</button></div></section>` : ""}
+ ${hasLegacyGuestBackup() ? `<section class="card"><h2>${tr("Previous local backup")}</h2><p>${tr("Older Orbita versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.")}</p><div class="stp"><button class="chip" data-a="legacyBackup">${tr("Download old backup")}</button><button class="chip danger" data-a="legacyDelete">${tr("Remove old backup")}</button></div></section>` : ""}
  <section class="card"><h2>${tr("Account")}</h2><button class="chip" data-a="v" data-v="profile">${tr("Open profile")}</button></section>
  <section class="card"><h2>${tr("Keyboard shortcuts")}</h2><p>${tr("Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.")}</p></section>
- <section class="card"><h2>${tr("Reset Orbit")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section></div>`;
+ <section class="card"><h2>${tr("Reset Orbita")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section></div>`;
 }
-// Validate the original Orbit v2 format before applying a backup.
+// Validate the original Orbita v2 format before applying a backup.
 function validate(j) {
   const check = (ok) => {
     if (!ok) throw new Error("Invalid backup");
@@ -500,7 +500,7 @@ document.addEventListener("change", async (e) => {
       },
     );
   } catch {
-    if (epoch === profileEpoch && dataAvailable()) toast(tr("Could not read this file. Choose an Orbit JSON backup."));
+    if (epoch === profileEpoch && dataAvailable()) toast(tr("Could not read this file. Choose an Orbita JSON backup."));
   }
 });
 if (FB_CONFIG)

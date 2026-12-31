@@ -28,5 +28,5 @@ http
     fs.createReadStream(file).pipe(res);
   })
   .listen(4187, "127.0.0.1", () =>
-    console.log("Orbit preview http://127.0.0.1:4187/"),
+    console.log("Orbita preview http://127.0.0.1:4187/"),
   );

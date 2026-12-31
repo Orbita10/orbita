@@ -3,6 +3,8 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 const code = fs.readFileSync(path.join(__dirname, "../sync.js"), "utf8");
+const appSource = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+const stateCode = appSource.slice(0,appSource.indexOf("const pct ="));
 const state = (secret, ts=1) => ({
   tasks: {"2026-12-31": [{id: 1, t:secret, c:0, d:false}]},
   habits: [], hab: {}, notes: {"2026-12-31":secret}, mood:{}, id: 100, ts
@@ -43,24 +45,24 @@ const fake = {
     }
   }
 };
+const storage = new Map([["orbit-v2", JSON.stringify(state("LEGACY_PRIVATE"))]]);
+const localStorage = {getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)};
 const context = vm.createContext({
   window:{FB_CONFIG:{projectId:"isolated-test"},addEventListener(){}},
   document:{activeElement:null, addEventListener(){},getElementById(){return null}},
   Date, TextEncoder, console,
   setTimeout:(fn)=>{timers.set(++nextTimer,fn); return nextTimer;},
   clearTimeout:(id)=>timers.delete(id),
-  testGuest:state("GUEST_PRIVATE"),
+  testGuest:state("GUEST_PRIVATE"), localStorage,
   fake,
 });
 vm.runInContext(code,context);
+vm.runInContext(stateCode,context);
 vm.runInContext(`
-  let S, view, renders=0, cleared=0;
-  function seed(){S={tasks:{},habits:[],hab:{},notes:{},mood:{},id:100,ts:0};}
+  let renders=0, cleared=0;
   function validate(x) {if (!x.tasks||!Array.isArray(x.habits)) throw Error("invalid"); return x;}
   function resetProfileUI(){cleared++;}
-  function loadGuest(){S=JSON.parse(JSON.stringify(testGuest));}
   function render(){renders++;}
-  function esc(x){return x;}
   fb=fake;
   seed();
 `,context);
@@ -76,7 +78,11 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
 (async()=>{
   check("Startup fails closed",()=>assert.equal(run("dataAvailable()"),false));
   switchTo(null);
-  check("Guest state is independent",()=>assert.match(textState(),/GUEST_PRIVATE/));
+  check("Legacy shared browser data is quarantined on the first guest load",()=>{assert.doesNotMatch(textState(),/LEGACY_PRIVATE/);assert.equal(run("hasLegacyGuestBackup()"),true);assert.match(storage.get("orbit-v2"),/LEGACY_PRIVATE/);});
+  run("S=JSON.parse(JSON.stringify(testGuest));save();");
+  const guestBackup = storage.get("orbit-guest-v3");
+  check("New guest data uses dedicated storage",()=>{assert.match(guestBackup,/GUEST_PRIVATE/);assert.match(storage.get("orbit-v2"),/LEGACY_PRIVATE/);});
+  check("Guest reload restores exactly its own data",()=>{run("seed();loadGuest()");assert.equal(textState(),guestBackup);});
   doc.set("users/A",record(state("ALPHA_PRIVATE",10)));
   switchTo("A");
   const a=listeners.at(-1);
@@ -88,6 +94,7 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
   run(`S.notes["2026-12-31"]="ALPHA_EDIT"; push();`);
   assert.ok(await run("pushNow()"));
   check("A edits save only to A",()=>{assert.match(doc.get("users/A").json,/ALPHA_EDIT/);assert.equal(doc.has("users/B"),false);});
+  check("Account persistence cannot overwrite guest or the legacy backup",()=>{run("persist()");assert.equal(storage.get("orbit-guest-v3"),guestBackup);assert.match(storage.get("orbit-v2"),/LEGACY_PRIVATE/);assert.equal(run("hasLegacyGuestBackup()"),false);});
   // Capture a scheduled callback and a deferred remote update, then switch identities.
   run(`S.notes["2026-12-31"]="ALPHA_UNSAVED"; push();`);
   const oldTimer=[...timers.values()].at(-1);
@@ -117,8 +124,13 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
   await run("signOut()");
   check("Failed save prevents silent sign-out data loss",()=>assert.equal(run("user.uid"),"A"));
   await run("signOut(true)");
-  check("Explicit discard signs out and restores only guest",()=>{assert.equal(run("user"),null);assert.match(textState(),/GUEST_PRIVATE/);assert.doesNotMatch(textState(),/ALPHA|BETA/);});
+  check("Explicit discard signs out and restores only guest",()=>{assert.equal(run("user"),null);assert.equal(textState(),guestBackup);assert.doesNotMatch(textState(),/ALPHA|BETA|LEGACY/);});
+  run('S.notes["2026-12-31"]="GUEST_EDIT";save();');
+  const editedGuest = storage.get("orbit-guest-v3");
   switchTo("B");deliver(listeners.at(-1),doc.get("users/B"));
   check("Returning to B restores B exactly",()=>{assert.match(textState(),/BETA_PRIVATE/);assert.doesNotMatch(textState(),/ALPHA|GUEST/);});
   check("All committed writes remain owner-scoped",()=>{assert.equal(jobs.length,2);assert.equal(jobs[0].ref,"users/A");assert.equal(jobs[1].ref,"users/B");});
+  await run("signOut()");
+  check("Guest's own edits survive repeated account switches",()=>{assert.equal(textState(),editedGuest);assert.match(textState(),/GUEST_EDIT/);assert.doesNotMatch(textState(),/ALPHA|BETA|LEGACY/);});
+  check("Legacy backup still intact; fresh reload stays separate",()=>{assert.match(storage.get("orbit-v2"),/LEGACY_PRIVATE/);run("seed();loadGuest()");assert.equal(textState(),editedGuest);});
 })().catch(e=>{console.error(e);process.exitCode=1;});

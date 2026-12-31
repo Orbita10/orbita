@@ -390,8 +390,9 @@ function vTheme() {
         `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}">${ic(i)}${name}</button>`,
     )
     .join("")}</div></section>
- <section class="card"><h2>Backups</h2><p>${user ? "Your Google account stores its own private data in the cloud. Export a backup for a separate copy." : "Orbit saves guest data in this browser. Export a backup before changing devices, browsers or website addresses."}</p>
+ <section class="card"><h2>Backups</h2><p>${user ? "Your Google account stores its own private data in the cloud. Export a backup for a separate copy." : "Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account."}</p>
  <div class="stp"><button class="chip" data-a="ex">Export backup</button><button class="chip" data-a="im">Import backup</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
+ ${hasLegacyGuestBackup() ? `<section class="card"><h2>Previous local backup</h2><p>Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.</p><div class="stp"><button class="chip" data-a="legacyBackup">Download old backup</button><button class="chip danger" data-a="legacyDelete">Remove old backup</button></div></section>` : ""}
  <section class="card"><h2>Account</h2><button class="chip" data-a="v" data-v="profile">Open profile</button></section>
  <section class="card"><h2>Keyboard shortcuts</h2><p>Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.</p></section>
  <section class="card"><h2>Reset Orbit</h2>${button("Clear all data", "erase", "chip danger")}</section></div>`;

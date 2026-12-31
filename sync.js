@@ -1,5 +1,5 @@
 // Google authentication and owner-scoped Firestore snapshots.
-// Signed-in data is memory-only; the legacy browser key belongs exclusively to Guest.
+// Signed-in data is memory-only; the separate guest key is the only active local dataset.
 const FB_CONFIG = window.FB_CONFIG || null;
 let fb = null, user = null, authPhase = FB_CONFIG ? "starting" : "guest",
   profileEpoch = 0, unsub = null, pushT = null, pending = null,
@@ -273,5 +273,5 @@ function vProfile() {
   const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>Retry sync</button>${ready && dirty && authPhase === 'account' ? '<button class="chip" data-a="ex">Export backup</button>' + (syncMsg ? '<button class="chip danger" data-a="discardSignOut">Sign out without saving</button>' : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" ? "disabled" : ""}>${LO}Sign out</button></div>` :
     `<h2>Connect your Google account</h2><p>Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.</p>${google}${!FB_CONFIG ? '<p class="mu">Google sign-in is not configured yet. You can keep using Orbit locally.</p>' : !fb && authErr ? '<button class="chip" data-a="guestLocal">Continue with local guest data</button>' : ""}`;
   return `<header class="hd"><h1>Profile</h1></header><div class="settings"><section class="card profile-card">${body}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(authErr)}</p>` : ""}</section>
-  ${dataAvailable() ? '<section class="card"><h2>Data &amp; privacy</h2><p>Each Google account has its own data. Guest data stays in this browser. You can export or import a backup explicitly in Settings.</p><button class="chip" data-a="v" data-v="theme">Open Settings</button></section>' : ""}</div>`;
+  ${dataAvailable() ? '<section class="card"><h2>Data &amp; privacy</h2><p>Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.</p><button class="chip" data-a="v" data-v="theme">Open Settings</button></section>' : ""}</div>`;
 }

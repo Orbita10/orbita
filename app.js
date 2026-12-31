@@ -22,7 +22,10 @@ const I = {
     '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>',
   clear: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
 };
-const K = "orbit-v2",
+// Use a new, exclusively guest-owned key. Older Orbit builds could put signed-in
+// snapshots in orbit-v2, so never auto-load or merge that legacy key.
+const K = "orbit-guest-v3",
+  LEGACY_GUEST_KEY = "orbit-v2",
   MON = [
     "January",
     "February",
@@ -60,7 +63,8 @@ let TODAY = iso(new Date()),
   view = "today",
   day = TODAY,
   ym = day.slice(0, 7);
-// The original browser data is the guest profile and is never copied into Google accounts.
+// Guest storage is durable but independent of accounts. The legacy key is kept
+// untouched as a manual backup; it is not part of the active guest profile.
 function loadGuest() {
   seed();
   try {
@@ -90,6 +94,21 @@ function save() {
   S.ts = Math.max(Date.now(), (Number.isSafeInteger(S.ts) ? S.ts : 0) + 1);
   persist();
   push();
+}
+
+function downloadBackup(raw, name) {
+  const url = URL.createObjectURL(new Blob([raw], {type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function hasLegacyGuestBackup() {
+  if (user || authPhase !== "guest") return false;
+  try { return localStorage.getItem(LEGACY_GUEST_KEY) !== null; } catch { return false; }
 }
 
 function seed() {
@@ -473,14 +492,31 @@ document.addEventListener("click", (e) => {
       t.mv = 1;
     });
   } else if (a == "ex") {
-    const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })),
-      l = document.createElement("a");
-    l.href = u;
-    l.download = "orbit-backup-" + TODAY + ".json";
-    document.body.appendChild(l);
-    l.click();
-    l.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 1000);
+    downloadBackup(JSON.stringify(S), "orbit-backup-" + TODAY + ".json");
+    return;
+  } else if (a == "legacyBackup") {
+    // Never automatically load legacy data; export is an explicit local action.
+    if (!user && authPhase === "guest") {
+      try {
+        const raw = localStorage.getItem(LEGACY_GUEST_KEY);
+        if (raw) downloadBackup(raw, "orbit-legacy-local-backup-" + TODAY + ".json");
+      } catch { toast("Legacy backup is unavailable."); }
+    }
+    return;
+  } else if (a == "legacyDelete") {
+    if (!user && authPhase === "guest") form(
+      "Remove previous local backup?",
+      "<p>This only removes the old browser backup. Your current guest data and Google account are unchanged. Download the backup first if you need it.</p>",
+      "Remove backup",
+      () => {
+        try {
+          localStorage.removeItem(LEGACY_GUEST_KEY);
+          modal.close();
+          render();
+          toast("Old local backup removed");
+        } catch { error("Could not remove the local backup."); }
+      }
+    );
     return;
   } else if (a == "im") {
     $("fi").click();

@@ -23,8 +23,10 @@ service cloud.firestore {
       // Monotonic revisions for normal writes; permit recovery from a previously
       // stored impossible future timestamp, without widening access to other UIDs.
       allow update: if owner(uid) && validSnapshot()
+        && resource.data.keys().hasOnly(['json', 'ts'])
         && (request.resource.data.ts > resource.data.ts || resource.data.ts > latestAllowed());
-      // No list, deletion, nested data, or other collections for clients.
+      // The owner may read a server deletion tombstone (status only), but can
+      // never create or replace one. No client deletion/list/subcollection access.
     }
   }
 }

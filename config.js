@@ -7,3 +7,8 @@ window.FB_CONFIG = {
   messagingSenderId: "67421746237",
   appId: "1:67421746237:web:652170946d7c4880aaa654",
 };
+
+// Public settings only. Leave disabled until the owner has registered the app,
+// tested the new rules/functions and approved rollout. Never store debug tokens here.
+window.ORBITA_APP_CHECK_SITE_KEY = "";
+window.ORBITA_ACCOUNT_DELETION_ENABLED = false;

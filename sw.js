@@ -1,5 +1,5 @@
 const name = "orbit-" + self.registration.scope + "-";
-const cacheKey = name + "v19";
+const cacheKey = name + "v20";
 const appFiles = [
   "./",
   "index.html",

@@ -57,3 +57,6 @@ With Node.js available, run `node tools/preview.cjs` from the project root and o
 ## Security review candidate
 
 See [SECURITY.md](SECURITY.md) for the tested hardening, optional allowlisted Hosting build, rollout gates and remaining production risks. Keep the demo emulator separate from real user data.
+
+## Privacy controls on Spark
+The website adds factual privacy information, personal data export and a separate confirmed cloud-plan clear. Server account deletion and App Check remain disabled by default: activating them requires deployment/registration, tested configuration and owner approval. No backend or billing changes are included in this web-only update.

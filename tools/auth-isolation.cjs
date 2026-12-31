@@ -64,6 +64,7 @@ vm.runInContext(`
   let renders=0, cleared=0;
   function resetProfileUI(){cleared++;}
   function render(){renders++;}
+  function toast(){}
   fb=fake;
   seed();
 `,context);
@@ -144,6 +145,24 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
   deliver(a3,record(state("ALPHA_AFTER_REVOKE",123456)));
   check("Late snapshots after revocation cannot restore private data",()=>assert.doesNotMatch(textState(),/ALPHA/));
   switchTo(null);
+  switchTo("B"); const deletionListener=listeners.at(-1);
+  deliver(deletionListener,doc.get("users/B"));
+  run('S.notes["2026-12-31"]="BETA_PENDING_EDIT"; push();');
+  const staleDeletionTimer=[...timers.values()].at(-1), savedWrites=jobs.length;
+  doc.set("users/B",{deletionState:"pending"});
+  deliver(deletionListener,doc.get("users/B"));
+  check("Pending server deletion hides private state and cancels editing",()=>{assert.equal(run("deletionState"),"pending");assert.equal(run("dataAvailable()"),false);assert.doesNotMatch(textState(),/BETA/);assert.equal(deletionListener.closed,true);});
+  staleDeletionTimer();
+  deliver(deletionListener,record(state("BETA_STALE",Date.now())));
+  check("Stale listeners and timers cannot resurrect a deleted plan",()=>{assert.equal(jobs.length,savedWrites);assert.doesNotMatch(textState(),/BETA/);});
+  const pendingListener=listeners.at(-1);
+  doc.set("users/B",{deletionState:"complete"});
+  deliver(pendingListener,doc.get("users/B"));
+  await Promise.resolve(); await Promise.resolve();
+  check("Confirmed server deletion signs out and restores separate guest",()=>{assert.equal(run("user"),null);assert.match(textState(),/GUEST_EDIT/);assert.doesNotMatch(textState(),/BETA|ALPHA/);assert.deepEqual(JSON.parse(storage.get("orbit-guest-v3")),JSON.parse(editedGuest));});
+  switchTo("A"); deliver(listeners.at(-1),doc.get("users/A"));
+  check("Unrelated user data survives deletion in another profile",()=>assert.match(textState(),/ALPHA_NEW_DEVICE/));
+  await run("signOut()");
   const broken = '{"tasks":{"2026-12-31":[{"id":1,"t":"Bad","c":"bad"}]},"habits":[],"id":100}';
   storage.set("orbit-guest-v3",broken);
   run("loadGuest()");

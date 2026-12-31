@@ -410,7 +410,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.a,
     D = b.dataset;
-  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal", "recoverCloud"].includes(a)) return;
+  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal", "recoverCloud", "deleteAccount"].includes(a)) return;
   if (a === "v" && !dataAvailable() && D.v !== "profile") return;
   if (a == "v") {
     view = D.v;
@@ -507,6 +507,12 @@ document.addEventListener("click", (e) => {
     });
   } else if (a == "ex") {
     downloadBackup(JSON.stringify(S), "orbita-backup-" + TODAY + ".json");
+    return;
+  } else if (a == "deleteAccount") {
+    confirmAccountDeletion();
+    return;
+  } else if (a == "exportPersonal") {
+    personalExport();
     return;
   } else if (a == "recoverCloud") {
     if (cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid))

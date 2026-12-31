@@ -331,15 +331,19 @@ const actions = {
   },
   erase() {
     form(
-      tr("Clear all data?"),
-      ("<p>"+tr("This removes your plan and tracking history from this browser and any synced account. Export a backup first if you want a copy.")+"</p>"),
-      tr("Clear all data"),
-      () => {
+      user ? tr("Clear cloud plan?") : tr("Clear all data?"),
+      ("<p>"+tr(user ? "This clears your current account’s cloud plan, but does not delete the account or guest data. Export a backup first." : "This clears only your local guest plan. Signed-in accounts and downloaded backups are unchanged. Export a backup first.")+"</p>"),
+      user ? tr("Clear cloud plan") : tr("Clear all data"),
+      async () => {
         const sn = JSON.stringify(S);
+        const epoch = profileEpoch, uid = user?.uid;
         if (authPhase === "guest") guestRecovery = false;
         seed();
         resetDay();
-        finish(tr("Data cleared"), sn);
+        if (!uid) return finish(tr("Data cleared"), sn);
+        modal.close(); save(); render();
+        const ok = await pushNow();
+        if (isCurrent(epoch, uid)) toast(tr(ok ? "Cloud plan cleared." : "Cloud clear not confirmed. Check sync status."));
       },
     );
   },
@@ -389,6 +393,38 @@ document.addEventListener("keydown", (e) => {
 modal.addEventListener("click", (e) => {
   if (e.target === modal) modal.close();
 });
+function accountDeletionAction() {
+  return `<div class="stp"><button class="chip danger" data-a="deleteAccount" ${deletionBusy ? "disabled" : ""}>${tr(deletionState === "pending" || deletionState === "unknown" ? "Retry account deletion" : "Delete Orbita account")}</button></div>`;
+}
+function personalExport() {
+  if (!user || !dataAvailable()) return;
+  downloadBackup(JSON.stringify({
+    format: "Orbita personal data export", exportedAt: new Date().toISOString(),
+    account: { uid: user.uid, email: user.email || "", displayName: user.displayName || "" },
+    plan: S
+  }), "orbita-personal-data-" + TODAY + ".json");
+}
+function confirmAccountDeletion() {
+  if (!ACCOUNT_DELETION_ENABLED || !user || deletionBusy) return;
+  const epoch = profileEpoch, uid = user.uid;
+  const message = tr("This permanently removes your Orbita cloud plan and Orbita sign-in identity. It does not delete your Google account, local guest plan or downloaded backups. Export a copy first. Fresh Google confirmation is required.");
+  form(tr("Delete Orbita account?"), `<p>${message}</p><label>${tr("Type DELETE to confirm")}<input id="deleteConfirm" required autocomplete="off"></label>`,
+    tr("Delete Orbita account"), () => {
+      if (!isCurrent(epoch, uid)) return;
+      if ($("deleteConfirm").value !== "DELETE") return error(tr("Type DELETE exactly."));
+      modal.close();
+      void requestAccountDeletion();
+    });
+}
+function privacyCard() {
+  return `<section class="card"><h2>${tr("Privacy and your data")}</h2>
+    <p>${tr("Guest plans and appearance preferences are stored locally in this browser. Signed-in planning data is stored in your private Firebase account. Google handles sign-in; if enabled, App Check uses Google reCAPTCHA to verify the app.")}</p>
+    <p>${tr("Downloaded files are not encrypted. Sign-out does not remove guest data or previously downloaded files from this device.")}</p>
+    ${user && dataAvailable() ? `<div class="stp"><button class="chip" data-a="exportPersonal">${tr("Export personal data")}</button>${button(tr("Clear cloud plan"), "erase", "chip danger")}</div>` : ""}
+    ${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}
+  </section>`;
+}
+
 function vTheme() {
   return `<header class="hd"><h1>${tr("Settings")}</h1></header><div class="settings">${languagePicker()}<section class="card"><h2>${tr("Appearance")}</h2><div class="tps">${[
     ["auto", tr("Match system"), "theme"],
@@ -413,7 +449,8 @@ function vTheme() {
  ${guestRecovery && authPhase === "guest" ? `<section class="card"><h2>${tr("Guest data recovery")}</h2><p>${tr("The stored guest plan is invalid and was left untouched. Download the original, then import a valid backup or explicitly clear it.")}</p><button class="chip" data-a="recoverGuest">${tr("Download original guest data")}</button></section>` : ""}
  <section class="card"><h2>${tr("Account")}</h2><button class="chip" data-a="v" data-v="profile">${tr("Open profile")}</button></section>
  <section class="card"><h2>${tr("Keyboard shortcuts")}</h2><p>${tr("Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.")}</p></section>
- <section class="card"><h2>${tr("Reset Orbita")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section></div>`;
+ ${privacyCard()}
+ ${!user ? `<section class="card"><h2>${tr("Reset Orbita")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section>` : ""}</div>`;
 }
 document.addEventListener("change", async (e) => {
   if (e.target.id !== "fi") return;

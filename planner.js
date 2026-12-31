@@ -214,7 +214,7 @@ function checkin() {
        <span style="width:${h == null ? 0 : Math.max(0, Math.min(100, mins / (sGoal() * 60) * 100))}%"></span>
      </div>
    </div>
-   <button class="link" data-do="sleepLog">${h == null ? tr("Log sleep") : tr("Edit sleep")} ${CR}</button>
+   <button class="link${h == null ? "" : " mint-action"}" data-do="sleepLog">${h == null ? tr("Log sleep") : tr("Edit sleep")} ${CR}</button>
  </section></section>`;
 }
 function habitsToday(hs) {
@@ -250,7 +250,7 @@ function vToday() {
    </div>
    <div id="dayPicker" popover>${miniCalendar()}<div class="pair"><button class="link" data-do="today">${tr("Today")}</button><button class="link" data-do="date">${tr("Go to date")} ${CR}</button></div></div>
    <div class="sp"></div><time class="localClock" id="localTime" title="${tr("Local time")}">${clockText()}</time>
-   ${iconBtn("search", tr("Search Orbit (Ctrl + K)"), "search")}<button class="primary" data-do="new">${ic("plus")}${tr("Add task")}</button>
+   ${iconBtn("search", tr("Search Orbit (Ctrl + K)"), "search")}<button class="primary mint-action" data-do="new">${ic("plus")}${tr("Add task")}</button>
  </header>
  ${carryBanner()}
  <div class="layout">

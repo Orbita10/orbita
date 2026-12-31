@@ -275,7 +275,7 @@ function vMonth() {
 function vHabits() {
   const o = hmo();
   if (!S.habits.some((h) => h.id == hsel)) hsel = S.habits[0]?.id ?? null;
-  const header = `<div class="hd"><h1>${tr("Habits")}</h1><div class="nav"><button data-a="mp" aria-label="${tr("Previous month")}">${CL}</button><span>${MON[o.m - 1]} ${o.y}</span><button data-a="mn" aria-label="${tr("Next month")}">${CR}</button></div><button class="primary" id="hi" data-do="newHabit">${ic("plus")}${tr("Add habit")}</button></div>`;
+  const header = `<div class="hd"><h1>${tr("Habits")}</h1><div class="nav"><button data-a="mp" aria-label="${tr("Previous month")}">${CL}</button><span>${MON[o.m - 1]} ${o.y}</span><button data-a="mn" aria-label="${tr("Next month")}">${CR}</button></div><button class="primary mint-action" id="hi" data-do="newHabit">${ic("plus")}${tr("Add habit")}</button></div>`;
   if (!S.habits.length)
     return header + `<section class="card habits-empty">${ic("habits")}<h2>${tr("Start with one habit")}</h2><p>${tr("Choose the days you want to practice. Each check-in updates your consistency chart.")}</p><button class="primary" data-do="newHabit">${ic("plus")}${tr("Add your first habit")}</button></section>`;
   const rows = S.habits.map((h) => {
@@ -864,7 +864,7 @@ function carryBanner() {
   if (day != TODAY) return "";
   const n = (S.tasks[shift(TODAY, -1)] || []).filter((t) => !t.d && !t.rid && !t.mv).length;
   return n
-    ? `<div class="card cv"><span>${n} ${tr("unfinished from yesterday")}</span><span><button class="chip" data-a="cv">${tr("Move to today")}</button> <button class="chip" data-a="cs">${tr("Dismiss")}</button></span></div>`
+    ? `<div class="card cv"><span>${n} ${tr("unfinished from yesterday")}</span><span><button class="chip mint-action" data-a="cv">${tr("Move to today")}</button> <button class="chip" data-a="cs">${tr("Dismiss")}</button></span></div>`
     : "";
 }
 function confetti() {
@@ -1218,7 +1218,7 @@ function radH() {
         <div><dt>${tr("Total days")}</dt><dd>${dates.length}</dd></div>
         <div><dt>${tr("Last done")}</dt><dd>${!last ? "—" : last === TODAY ? tr("Today") : MON[+last.slice(5,7)-1].slice(0,3)+" "+ +last.slice(8)}</dd></div>
       </dl>
-      <button class="primary" data-a="hdt" data-h="${h.id}" ${!on && !hSch(h,TODAY) ? "disabled" : ""}>${on ? tr("Undo today") : hSch(h,TODAY) ? tr("Mark done today") : tr("Rest day")}</button>
+      <button class="primary${!on && hSch(h,TODAY) ? " mint-action" : ""}" data-a="hdt" data-h="${h.id}" ${!on && !hSch(h,TODAY) ? "disabled" : ""}>${on ? tr("Undo today") : hSch(h,TODAY) ? tr("Mark done today") : tr("Rest day")}</button>
     </div>
     ${high && high[0].p !== low[0].p ? `<p class="habit-extremes">${tr("Highest completion ·")} <b>${esc(high[1])} ${high[0].p}%</b> <span>${tr("Lowest ·")} <b>${esc(low[1])} ${low[0].p}%</b></span></p>` : ""}`;
 }
@@ -1309,7 +1309,7 @@ function vGoals() {
     <input id="gi" value="${esc(title)}" placeholder="${tr("What’s your next goal?")}" aria-label="${tr("Goal name")}" autocomplete="off">
     <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? MON[parse(due).getMonth()].slice(0,3)+" "+parse(due).getDate()+", "+parse(due).getFullYear() : tr("Target date")}</span></button>
     <div id="goalPicker" popover="auto" role="dialog" aria-label="${tr("Choose target date")}"></div>
-    <button class="primary" data-do="newGoal">${ic("plus")}${tr("Add goal")}</button>
+    <button class="primary mint-action" data-do="newGoal">${ic("plus")}${tr("Add goal")}</button>
   </div>
   <section class="refl">
     <div class="pair"><h2>${tr("Monthly reflection")}</h2><div class="nav">

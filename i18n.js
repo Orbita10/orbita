@@ -1735,6 +1735,46 @@ const translations = {
  "Light sleep": [
   "Лёгкий",
   "Yengil"
+ ],
+ "Dark": [
+  "Тёмная",
+  "To‘q"
+ ],
+ "Color theme": [
+  "Цветовая тема",
+  "Rang mavzusi"
+ ],
+ "Classic": [
+  "Классика",
+  "Klassik"
+ ],
+ "e Rose": [
+  "e Розовая",
+  "e Pushti"
+ ],
+ "Ocean": [
+  "Океан",
+  "Okean"
+ ],
+ "Forest": [
+  "Лес",
+  "O‘rmon"
+ ],
+ "Lavender": [
+  "Лаванда",
+  "Lavanda"
+ ],
+ "Glacier": [
+  "Ледник",
+  "Muzlik"
+ ],
+ "Glass effect": [
+  "Эффект стекла",
+  "Shisha effekti"
+ ],
+ "Translucent surfaces and soft reflections": [
+  "Полупрозрачные поверхности и мягкие отражения",
+  "Yarim shaffof yuzalar va yumshoq akslar"
  ]
 };
 let orbitLanguage = "en";

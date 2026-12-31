@@ -632,7 +632,7 @@ h3 {
   color: var(--on);
 }
 .dn .ck:not(:disabled):hover {
-  background: #ff9786;
+  background: color-mix(in srgb, var(--ac) 82%, var(--sf2));
 }
 .taskName,
 .routine button:nth-child(2) {

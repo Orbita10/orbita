@@ -1,0 +1,291 @@
+/* Orbit appearance: layered neutral surfaces, one accent and semantic data colors.
+   Ocean retains the original navy/coral palette; all themes support light/dark. */
+:root {
+  --surface-edge: color-mix(in srgb, var(--bd) 78%, transparent);
+  --elevation: 0 2px 3px #00000006, 0 10px 28px #00000008;
+  --ambient: var(--ac);
+  --side-surface: var(--navy);
+  --side-text: #fff;
+  --side-muted: #aab6c9;
+  --side-border: #283346;
+  --side-hover: #202c3e;
+  --side-accent: var(--ac);
+  --side-focus: #93bbff;
+  --side-active: #282938;
+}
+:root[data-theme="dark"] {
+  --surface-edge: color-mix(in srgb, var(--bd) 80%, transparent);
+  --elevation: 0 2px 5px #0002, 0 12px 28px #00000018;
+}
+:root[data-palette="classic"][data-theme="light"] {
+  --bg:#f5f5f5; --sf:#fff; --sf2:#ededed; --tx:#171717; --mu:#606060;
+  --bd:#dcdcdc; --ac:#161616; --on:#ffffff; --accent-text:#222;
+  --focus:#535353; --check-outline:#747474; --navy:#ededed;
+  --ambient:#9c9c9c; --mint-ink:#fff;
+}
+:root[data-palette="classic"][data-theme="dark"] {
+  --bg:#0d0d0e; --sf:#191919; --sf2:#272727; --tx:#f5f5f5; --mu:#b0b0b0;
+  --bd:#333; --ac:#f5f5f5; --on:#141414; --accent-text:#f5f5f5;
+  --focus:#d0d0d0; --check-outline:#8d8d8d; --navy:#131313;
+  --ambient:#707070; --mint-ink:#12372e;
+}
+:root[data-palette="rose"][data-theme="light"] {
+  --bg:#faf5f8; --sf:#fffafd; --sf2:#f4eaf0; --tx:#352630; --mu:#725c69;
+  --bd:#e8dce3; --ac:#b83e78; --on:#fff; --accent-text:#9b356d;
+  --focus:#9b356d; --check-outline:#936d85; --navy:#f5edf2;
+  --ambient:#d58cb1;
+}
+:root[data-palette="rose"][data-theme="dark"] {
+  --bg:#151116; --sf:#221c23; --sf2:#302630; --tx:#f7edf3; --mu:#c2aebc;
+  --bd:#3e303d; --ac:#f098c8; --on:#321429; --accent-text:#f098c8;
+  --focus:#f098c8; --check-outline:#ad8ca4; --navy:#1b161d;
+  --ambient:#e476aa;
+}
+:root[data-palette="glacier"][data-theme="light"] {
+  --bg:#f2f7fa; --sf:#fcfdff; --sf2:#e4eef4; --tx:#20343f; --mu:#496373;
+  --bd:#d3e0e8; --ac:#177b9e; --on:#fff; --accent-text:#126181;
+  --focus:#126b96; --check-outline:#688b9e; --navy:#e8f0f5;
+  --ambient:#65b8dc;
+}
+:root[data-palette="glacier"][data-theme="dark"] {
+  --bg:#101a21; --sf:#1a282f; --sf2:#253740; --tx:#e9f6fb; --mu:#a8bfcc;
+  --bd:#32454e; --ac:#78cfe9; --on:#12333f; --accent-text:#78cfe9;
+  --focus:#8de1f1; --check-outline:#7ea6b8; --navy:#14222a;
+  --ambient:#4bb0da;
+}
+:root[data-palette="forest"][data-theme="light"] {
+  --bg:#f2f6f3; --sf:#fcfefb; --sf2:#e7efe8; --tx:#23362a; --mu:#4d6856;
+  --bd:#d6e2d7; --ac:#31734d; --on:#fff; --accent-text:#28683a;
+  --focus:#28683a; --check-outline:#72947a; --navy:#e8efe8;
+  --ambient:#80c08b;
+}
+:root[data-palette="forest"][data-theme="dark"] {
+  --bg:#111a15; --sf:#1d2921; --sf2:#29392f; --tx:#edf8ef; --mu:#adbfaf;
+  --bd:#35443a; --ac:#8ad5a4; --on:#143523; --accent-text:#8ad5a4;
+  --focus:#9de5b3; --check-outline:#89aa95; --navy:#152219;
+  --ambient:#56ae7c;
+}
+:root[data-palette="lavender"][data-theme="light"] {
+  --bg:#f6f4fa; --sf:#fefcff; --sf2:#ede8f5; --tx:#382e49; --mu:#695d7f;
+  --bd:#e0d9eb; --ac:#7957c4; --on:#fff; --accent-text:#6743a0;
+  --focus:#6743a0; --check-outline:#8c7ba6; --navy:#eee9f5;
+  --ambient:#aa97e8;
+}
+:root[data-palette="lavender"][data-theme="dark"] {
+  --bg:#18151f; --sf:#252030; --sf2:#342b43; --tx:#f3effd; --mu:#bfb3d0;
+  --bd:#40364d; --ac:#bba7ef; --on:#281a43; --accent-text:#bba7ef;
+  --focus:#d2bbfc; --check-outline:#a192bb; --navy:#201b2a;
+  --ambient:#a58ce8;
+}
+
+/* The original Ocean sidebar stays dark in both modes; other palettes use
+   the matching neutral surface. Keep semantic data colors for charts. */
+:root[data-palette]:not([data-palette="ocean"]) {
+  --side-surface:var(--navy); --side-text:var(--tx); --side-muted:var(--mu);
+  --side-border:var(--bd); --side-hover:var(--sf2); --side-accent:var(--accent-text);
+  --side-focus:var(--focus); --side-active:color-mix(in srgb,var(--ambient) 14%,var(--side-surface));
+}
+:root[data-palette] .side {
+  --tx:var(--side-text); --mu:var(--side-muted); --bd:var(--side-border);
+  --sf2:var(--side-hover); --focus:var(--side-focus);
+  background:var(--side-surface); color:var(--side-text);
+  border-inline-end:1px solid var(--side-border);
+}
+:root[data-palette] .side .brand {color:var(--side-text)}
+:root[data-palette] .side :is(.nv,.dates .outside,.dates span) {color:var(--side-muted)}
+:root[data-palette] .side button:not(:disabled):hover {background:var(--side-hover);color:var(--side-text)}
+:root[data-palette] .side .nv.on {
+  color:var(--side-text); background:var(--side-active);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--side-accent) 18%,transparent);
+}
+:root[data-palette] .side :is(.nv.on svg,.dates .current:not(.picked)) {color:var(--side-accent)}
+:root[data-palette] .side .dates .picked {background:var(--ac);color:var(--on)}
+:root[data-palette="classic"] :is(.brand img,.overview .panorama) {filter:grayscale(1)}
+:root[data-palette="classic"] .overview .panorama {--ac:#f5f5f5}
+:root[data-palette="ocean"] {--ambient:#548ed4}
+@media(min-width:1001px) {
+  .side .nv {position:relative;isolation:isolate}
+  .side .nv.on::before {
+    content:"";position:absolute;inset:9px auto 9px 0;width:3px;
+    background:var(--side-accent);border-radius:3px;
+  }
+  .side .nav-label {font-size:10px;letter-spacing:.1em}
+}
+
+/* Deliberate depth: a fine edge on raised content, quiet dividers and
+   limited shadows instead of multiple competing saturated surfaces. */
+:root[data-palette] :is(.card,.dcol,.slp) {
+  border:1px solid var(--surface-edge); box-shadow:var(--elevation);
+}
+:root[data-palette] .layout :is(.card,.mood-tile,.hydration,.rest-tile) {
+  border:1px solid var(--surface-edge);box-shadow:var(--elevation);
+}
+:root[data-palette] .overview .panorama {
+  box-shadow:0 1px 0 #ffffff18 inset,0 10px 28px #00000020;
+  border:1px solid #ffffff22;
+}
+:root[data-palette]:not([data-palette="ocean"]):not([data-palette="classic"]) .overview .panorama {
+  background-image:linear-gradient(90deg,#071126ed 0%,#0711269e 34%,transparent 76%),
+    linear-gradient(color-mix(in srgb,var(--ambient) 72%,#777),color-mix(in srgb,var(--ambient) 72%,#777)),var(--landscape);
+  background-blend-mode:normal,color,normal;
+  --ac:color-mix(in srgb,var(--ambient) 65%,#fff);
+}
+/* Water and Sleep share exactly the same card surface, with faint waves
+   and blue liquid preserving the hydration identity. */
+:root[data-palette] .layout .hydration {
+  background:var(--sf);color:var(--tx);--focus:var(--accent-text);
+}
+:root[data-palette] .hydration h2 svg {color:var(--accent-text)}
+:root[data-palette] .hydration .reading, :root[data-palette] .hydration .water-adjust {color:var(--mu)}
+:root[data-palette] .hydration .reading b {color:var(--tx)}
+:root[data-palette] .hydration .tide {fill:color-mix(in srgb,var(--ambient) 8%,transparent)}
+:root[data-palette] .hydration .tide path:nth-child(2) {fill:color-mix(in srgb,var(--ambient) 6%,transparent)}
+:root[data-palette] .hydration .tide path:last-child {fill:color-mix(in srgb,var(--ambient) 10%,transparent)}
+:root[data-palette] .hydration .water-adjust .icon {background:var(--sf2);color:var(--tx);border-color:var(--bd)}
+:root[data-palette] .hydration .water-adjust .icon:last-child {background:var(--ac);color:var(--on);border-color:var(--ac)}
+:root[data-palette] .hydration .water-adjust .icon:not(:disabled):hover {background:var(--tx);color:var(--sf)}
+:root[data-palette] .hydration .glasses svg {--cup:#27465f;stroke:#a5dbff}
+:root[data-palette] .hydration .glasses button:hover svg {--cup:#376485}
+:root[data-palette] .hydration .glasses .liquid {fill:#60c6ff;stroke:#a5dbff}
+:root[data-palette]:not([data-palette="ocean"]) .rest-tile {--sleep-accent:var(--accent-text)}
+:root[data-palette]:not([data-palette="ocean"]) [data-v="sleep"] .slp {
+  --sf:var(--sleep-page-sf);--sf2:var(--sleep-page-sf2);
+  --tx:var(--sleep-page-tx);--mu:var(--sleep-page-mu);--bd:var(--sleep-page-bd);
+  --bg:var(--sleep-page-bg);background:var(--sf);color:var(--tx);
+}
+:root[data-palette]:not([data-palette="ocean"]) #app {
+  --sleep-page-sf:var(--sf);--sleep-page-sf2:var(--sf2);--sleep-page-tx:var(--tx);
+  --sleep-page-mu:var(--mu);--sleep-page-bd:var(--bd);--sleep-page-bg:var(--bg);
+}
+:root[data-palette] :is(.primary:not(:disabled),.chip.pri:not(:disabled),.chip[aria-pressed="true"]):hover {
+  background:color-mix(in srgb,var(--ac) 88%,var(--tx));color:var(--on);
+}
+:root[data-palette] .primary {box-shadow:0 1px 0 #ffffff25 inset,0 4px 12px color-mix(in srgb,var(--ambient) 16%,transparent)}
+/* Neutral completed markers, selected day ring and hover for Classic Today.
+   Keep uncompleted days dim, and use mint only for streak flames. */
+:root[data-palette="classic"] .agenda .routine.dn .ck {
+  background:var(--ac);border-color:var(--ac);color:var(--on);
+}
+:root[data-palette="classic"] .agenda .routine.dn .ck:not(:disabled):hover {
+  background:color-mix(in srgb,var(--ac) 82%,var(--sf2));
+}
+:root[data-palette="classic"] .agenda .habit-week .done {background:var(--ac)}
+:root[data-palette="classic"] .agenda .habit-week span:last-child {outline-color:var(--ac)}
+:root[data-palette="classic"] .agenda .week-labels span:last-child,
+:root[data-palette="classic"] .agenda .routines .pair .icon {color:var(--accent-text)}
+:root[data-palette="classic"] .agenda .routine small svg,
+:root[data-palette="classic"] .agenda .wdg .fl:not(.cold) > svg {color:var(--mint);fill:var(--mint);stroke:var(--mint)}
+
+/* Classic uses mint only for explicitly highlighted actions, not global accents. */
+:root[data-palette="classic"] button.mint-action {
+  background:var(--mint); color:var(--mint-ink);
+  border-color:var(--mint);
+}
+:root[data-palette="classic"] button.mint-action:not(:disabled):hover {
+  background:color-mix(in srgb,var(--mint) 88%,var(--tx));
+  color:var(--mint-ink); text-decoration:none;
+}
+:root[data-palette] [data-language][aria-pressed="true"] {
+  border-color:var(--accent-text);color:var(--accent-text);
+  background:color-mix(in srgb,var(--ambient) 12%,transparent);
+}
+
+/* Lightweight glass: translucent paint, a soft static ambient wash and
+   thin highlights. No live backdrop blur, no fixed background or continuously
+   animated filter: those require costly resampling during scrolling. */
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-glass="on"] body {
+    background-color:var(--bg);
+    background-image:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--ambient) 23%,transparent),transparent 64%),
+      radial-gradient(ellipse at 94% 24%,color-mix(in srgb,var(--ambient) 15%,transparent),transparent 62%);
+    background-size:100% min(1100px,100vh);
+    background-repeat:no-repeat;
+  }
+  :root[data-glass="on"] .side {
+    background:color-mix(in srgb,var(--side-surface) 91%,transparent);
+    box-shadow:inset -1px 0 0 #ffffff18;
+  }
+  :root[data-glass="on"] :is(.settings > .card,.layout .card,.layout .mood-tile,.layout .hydration,.layout .rest-tile,.insights > .card,.sleep-tools > .card,.radw,.hl,.gl,.goalForm) {
+    background:linear-gradient(135deg,#ffffff16,transparent 56%),color-mix(in srgb,var(--sf) 78%,transparent);
+    border-color:color-mix(in srgb,var(--bd) 68%,#ffffff35);
+    box-shadow:0 1px 0 #ffffff38 inset,0 5px 16px #00000010;
+  }
+  :root[data-theme="dark"][data-glass="on"] :is(.settings > .card,.layout .card,.layout .mood-tile,.layout .hydration,.layout .rest-tile,.insights > .card,.sleep-tools > .card,.radw,.hl,.gl,.goalForm) {
+    background:linear-gradient(135deg,#ffffff0d,transparent 56%),color-mix(in srgb,var(--sf) 76%,transparent);
+    box-shadow:0 1px 0 #ffffff25 inset,0 5px 16px #00000024;
+  }
+  :root[data-glass="on"] .overview .panorama {
+    box-shadow:0 1px 0 #ffffff70 inset,0 8px 22px #00000024;
+  }
+  :root[data-glass="on"] .overview .dial {
+    background:radial-gradient(circle,#ffffff14,#06132b34);
+    border-radius:50%;box-shadow:inset 0 1px 0 #fff2;
+  }
+}
+
+/* Appearance controls: side-by-side miniature light/dark surface previews. */
+.palette-heading {margin:22px 0 12px}
+.palette-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:10px}
+.palette-options .tp {
+  display:grid;grid-template-columns:1fr;gap:8px;background:var(--sf);
+  padding:8px;min-width:0;color:var(--tx);border:1px solid var(--bd);
+  border-radius:12px;text-align:left
+}
+.palette-options .tp.on {outline:2px solid var(--accent-text);outline-offset:-2px;border-color:var(--accent-text)}
+:root[data-palette] .palette-options .tp:hover {border-color:var(--accent-text);color:var(--tx)}
+/* Real mini dashboard: page, sidebar, scenic card and task block. */
+.palette-options .swatch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:8px;overflow:hidden;border:1px solid var(--bd);height:67px}
+.palette-options .swatch > i {display:grid;grid-template-columns:24% minmax(0,1fr);min-width:0;overflow:hidden;position:relative}
+.sample-side {background:var(--sample-side);position:relative;border-right:1px solid #00000016}
+.sample-side::before {content:"";position:absolute;left:23%;right:23%;top:17%;aspect-ratio:1;border-radius:2px;background:var(--sample-accent)}
+.sample-side::after {content:"";position:absolute;left:18%;right:18%;top:41%;height:2px;border-radius:1px;background:var(--sample-accent);box-shadow:0 6px 0 color-mix(in srgb,var(--sample-accent) 60%,transparent),0 12px 0 color-mix(in srgb,var(--sample-accent) 35%,transparent)}
+.sample-main {min-width:0;display:grid;grid-template-rows:1fr 1fr;gap:3px;padding:5px 4px}
+.sample-hero {border-radius:3px;overflow:hidden;background:linear-gradient(90deg,#06112d8a,transparent),url("assets/day.png") center / cover;min-width:0;position:relative}
+.sample-hero::before {content:"";position:absolute;width:10px;height:10px;left:12%;top:24%;border:2px solid var(--sample-accent);border-left-color:#ffffff80;border-radius:50%}
+.sample-classic .sample-hero {filter:grayscale(1)}
+.sample-rose .sample-hero,.sample-glacier .sample-hero,.sample-forest .sample-hero,.sample-lavender .sample-hero {background-image:linear-gradient(90deg,#071126b0,transparent),linear-gradient(var(--sample-accent),var(--sample-accent)),url("assets/day.png");background-blend-mode:normal,color,normal}
+.sample-task {background:var(--sample-card);border:1px solid color-mix(in srgb,var(--sample-accent) 15%,transparent);border-radius:3px;position:relative;min-width:0}
+.sample-task::before {content:"";position:absolute;left:8%;right:12%;top:25%;height:2px;border-radius:2px;background:color-mix(in srgb,var(--sample-accent) 45%,transparent);box-shadow:0 5px 0 color-mix(in srgb,var(--sample-accent) 22%,transparent)}
+.sample-task::after {content:"";position:absolute;left:8%;bottom:14%;width:40%;height:5px;border-radius:2px;background:var(--sample-accent)}
+.palette-title {display:flex;justify-content:space-between;align-items:center;padding:0 3px;gap:4px}
+.palette-title b {font-size:13px;font-weight:620}
+.palette-check {display:grid;place-items:center;width:22px;height:22px;background:var(--ac);color:var(--on);border-radius:50%}
+.palette-check svg {width:14px;height:14px;stroke-width:2}
+.glass-toggle {
+  display:flex;align-items:center;gap:13px;width:100%;margin-top:20px;padding:14px;
+  border:1px solid var(--bd);border-radius:12px;background:var(--sf2);text-align:left
+}
+:root[data-palette] .glass-toggle:hover {border-color:var(--accent-text);color:var(--tx)}
+.glass-symbol {display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--bd);border-radius:11px;background:var(--sf);color:var(--accent-text);flex:none}
+.glass-symbol svg {width:24px;height:24px}
+.glass-text {display:grid;gap:3px;flex:1;min-width:0}
+.glass-text b {font-size:14px}
+.glass-text small {font-size:12px;color:var(--mu);font-weight:450}
+.glass-switch {width:44px;height:25px;padding:3px;flex:none;border-radius:30px;background:var(--bd);transition:background .18s;display:flex;align-items:center}
+.glass-switch::before {content:"";height:19px;width:19px;border-radius:50%;background:var(--sf);box-shadow:0 1px 5px #0003;transition:transform .18s}
+.glass-toggle[aria-checked="true"] .glass-switch {background:var(--ac)}
+.glass-toggle[aria-checked="true"] .glass-switch::before {transform:translateX(19px);background:var(--on)}
+@media(prefers-reduced-motion:reduce) {.glass-switch,.glass-switch::before {transition:none}}
+@media(max-width:1000px) {
+  :root[data-palette] .side {border-inline-end:0;border-top:1px solid var(--side-border)}
+  .palette-options{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))}
+}
+
+/* Classic Habits: neutral completion dots and a mint radar web.
+   Filled and unfilled points retain their original white/black meaning. */
+:root[data-palette="classic"] #rad .l7 .on {
+  background:var(--ac);color:var(--on);
+}
+:root[data-palette="classic"] .hl .hm .nm::before,
+:root[data-palette="classic"] .hl .hdot.on::after {
+  background:var(--ac);
+}
+:root[data-palette="classic"] .habit-plot :is(.h-rings,.h-spoke) {
+  stroke:color-mix(in srgb,var(--mint) 45%,transparent);
+}
+:root[data-palette="classic"] .habit-plot .habit-shape {
+  fill:color-mix(in srgb,var(--mint) 15%,transparent);stroke:var(--mint);
+}
+:root[data-palette="classic"] .habit-axis:is(.selected,:hover,:focus-within) .h-spoke {
+  stroke:var(--mint);
+}

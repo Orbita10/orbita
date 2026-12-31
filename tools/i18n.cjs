@@ -6,7 +6,8 @@ const ctx=vm.createContext({document:doc,window:{FB_CONFIG:{projectId:"test"},ad
 const run=s=>vm.runInContext(s,ctx);
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 for(const file of ["i18n.js","sync.js","planner.js","app.js"])run(read(file));
-run('render=()=>{}; getT=()=> "dark";');
+run(read("theme.js").split("function getT()")[0]);
+run('render=()=>{}; getT=()=> "dark"; getPalette=()=> "classic";');
 // Suppress actual network initialization in this deterministic test; load real forms and settings.
 run(read("actions.js").replace(/if \(FB_CONFIG\)\s*fbInit\(\)\.catch\([\s\S]*?\n  \}\);/,""));
 run('authPhase="guest"; seed(); S.tasks[TODAY]=[{id:1,t:"Work",c:0,d:false}]; S.habits=[{id:2,n:"Sleep",start:TODAY}]; S.goals=[{id:3,t:"Goal",p:40,due:shift(TODAY,3)}]; S.notes[TODAY]="Today"; S.sleep={[TODAY]:7.5};');

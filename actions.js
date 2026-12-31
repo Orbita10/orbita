@@ -214,6 +214,16 @@ function starter(remove) {
   finish(remove ? tr("Unused examples removed") : tr("Plan saved"), snap);
 }
 const actions = {
+  glass() {
+    const enabled = document.documentElement.dataset.glass !== "on";
+    setGlass(enabled);
+    document.querySelector(".glass-toggle")?.setAttribute("aria-checked", String(enabled));
+  },
+  palette(d) {
+    setPalette(d.palette);
+    applyTheme();
+    render();
+  },
   mode() {
     setT(document.documentElement.dataset.theme === "light" ? "dark" : "light");
     applyTheme();
@@ -382,14 +392,20 @@ modal.addEventListener("click", (e) => {
 function vTheme() {
   return `<header class="hd"><h1>${tr("Settings")}</h1></header><div class="settings">${languagePicker()}<section class="card"><h2>${tr("Appearance")}</h2><div class="tps">${[
     ["auto", tr("Match system"), "theme"],
-    ["dark", tr("Navy"), "sleep"],
+    ["dark", tr("Dark"), "sleep"],
     ["light", tr("Light"), "sun"],
   ]
     .map(
       ([id, name, i]) =>
-        `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}">${ic(i)}${name}</button>`,
+        `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}" aria-pressed="${getT() == id}">${ic(i)}${name}</button>`,
     )
-    .join("")}</div></section>
+    .join("")}</div>
+    <h3 class="palette-heading">${tr("Color theme")}</h3>
+    <div class="palette-options">${Object.entries(PALETTES).map(([id,palette])=>`<button type="button" class="tp ${getPalette()===id?"on":""}" aria-pressed="${getPalette()===id}" data-do="palette" data-palette="${id}"><span class="swatch" aria-hidden="true">${["light","dark"].map(mode=>`<i class="sample-${id}" style="background:${palette[mode][0]};--sample-accent:${palette[mode][1]};--sample-side:${palette[mode][2]};--sample-card:${palette[mode][3]}"><span class="sample-side"></span><span class="sample-main"><span class="sample-hero"></span><span class="sample-task"></span></span></i>`).join("")}</span><span class="palette-title"><b>${tr(palette.name)}</b>${getPalette()===id?'<span class="palette-check" aria-hidden="true">'+CK+'</span>':""}</span></button>`).join("")}</div>
+    <button type="button" class="glass-toggle" role="switch" aria-checked="${document.documentElement.dataset.glass==="on"}" data-do="glass">
+      <span class="glass-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="12" rx="3"/><rect x="9" y="9" width="11" height="11" rx="3"/></svg></span>
+      <span class="glass-text"><b>${tr("Glass effect")}</b><small>${tr("Translucent surfaces and soft reflections")}</small></span><span class="glass-switch" aria-hidden="true"></span>
+    </button></section>
  <section class="card"><h2>${tr("Backups")}</h2><p>${user ? tr("Your Google account stores its own private data in the cloud. Export a backup for a separate copy.") : tr("Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account.")}</p>
  <div class="stp"><button class="chip" data-a="ex">${tr("Export backup")}</button><button class="chip" data-a="im">${tr("Import backup")}</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
  ${hasLegacyGuestBackup() ? `<section class="card"><h2>${tr("Previous local backup")}</h2><p>${tr("Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.")}</p><div class="stp"><button class="chip" data-a="legacyBackup">${tr("Download old backup")}</button><button class="chip danger" data-a="legacyDelete">${tr("Remove old backup")}</button></div></section>` : ""}

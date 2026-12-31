@@ -441,13 +441,13 @@
 .routine.dn .ck { background: var(--mint); border-color: var(--mint); color: var(--tile); }
 .agenda .wdg {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px 20px;
-  padding: 0 8px;
-  background: none;
+  grid-template-columns: minmax(0,1fr) minmax(160px,210px);
+  gap: 10px 20px;
+  padding: 18px var(--panel-pad);
 }
 .agenda .wdg .wh, .agenda .wdg .srow { grid-column: 1/-1; margin: 0; }
-.agenda .wdg .l7 { min-width: 210px; margin: 0 !important; align-items: center; }
+.agenda .wdg .srow { padding-block: 10px 0; }
+.agenda .wdg .l7 { min-width: 0; margin: 0 !important; align-items: center; }
 @container (max-width: 480px) {
   .agenda .task { gap: 8px; --when: 42px; grid-template-columns: var(--when) 20px minmax(0,1fr) auto 28px; }
   .agenda .tasks h2 { font-size: 19px; }

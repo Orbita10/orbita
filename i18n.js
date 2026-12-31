@@ -1748,9 +1748,9 @@ const translations = {
   "Классика",
   "Klassik"
  ],
- "e Rose": [
-  "e Розовая",
-  "e Pushti"
+ "E Rose": [
+  "E Розовая",
+  "E Pushti"
  ],
  "Ocean": [
   "Океан",

@@ -20,7 +20,7 @@ const evaluate = source => vm.runInContext(source, context);
 assert.equal(document.documentElement.dataset.palette, "classic");
 assert.equal(metadata.content, "#0d0d0e");
 assert.equal(evaluate('Object.keys(PALETTES)[0]'),"classic");
-assert.equal(evaluate('PALETTES.rose.name'),"e Rose");
+assert.equal(evaluate('PALETTES.rose.name'),"E Rose");
 assert.equal(evaluate('PALETTES.ocean.light[2]'),"#111827");
 assert.equal(evaluate('PALETTES.ocean.dark[2]'),"#111827");
 for (const palette of ["classic", "ocean", "rose", "glacier", "forest", "lavender"]) {

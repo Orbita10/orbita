@@ -1753,9 +1753,6 @@ button,
   padding: 20px;
   width: min(440px, calc(100vw - 32px));
 }
-.edlg::backdrop {
-  background: rgba(8, 13, 28, 0.62);
-}
 .edlg[open] {
   animation: vin 0.2s var(--ease);
 }

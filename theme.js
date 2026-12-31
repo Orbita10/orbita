@@ -31,7 +31,7 @@ const PALETTES = {
     ]
   },
   "rose": {
-    "name": "e Rose",
+    "name": "E Rose",
     "light": [
       "#faf5f8",
       "#b83e78",

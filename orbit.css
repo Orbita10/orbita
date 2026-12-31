@@ -1126,7 +1126,8 @@ dialog {
   box-shadow: 0 16px 48px #00000035;
 }
 dialog::backdrop {
-  background: #07142f88;
+  /* Dim the page using the active palette instead of forcing a navy overlay. */
+  background: color-mix(in srgb, color-mix(in srgb, var(--bg, #171717) 65%, #000) 54%, transparent);
 }
 dialog .pair {
   margin-bottom: 18px;

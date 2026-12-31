@@ -46,6 +46,10 @@ const { chromium } = require("playwright-core"),
     await act("sleepLog");
     await save();
     await check("S.water[day]===250 && S.sleep[day]===8 && S.mood[day]===3");
+    await check("document.querySelector('.sleep-meter span').style.width==='100%'");
+    await nav("sleep");
+    await check("document.querySelector('.sd').getBoundingClientRect().width>=24");
+    await nav("today");
     await act("wellness");
     await act("extra");
     await save();

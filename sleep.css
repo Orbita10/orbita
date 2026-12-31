@@ -1,4 +1,4 @@
-/* Sleep history. Size encodes missing entries, hue encodes duration. */
+/* Sleep history: larger, well-spaced day targets; hue encodes duration. */
 [data-v="sleep"] .slp {
   position: relative;
   background: var(--sf);
@@ -55,16 +55,17 @@
 }
 .slp .sc { overscroll-behavior-x: contain; scrollbar-width: thin; }
 .slp .sc::-webkit-scrollbar { display: block; height: 5px; }
-.slp .sy { min-width: calc(var(--w) * 12px); }
+.slp .sy { min-width: calc(var(--w) * 24px); }
 .slp .sd:not(.f)::after {
-  width: 38%;
+  width: min(58%, 18px);
   background: color-mix(in srgb, var(--mu) 35%, transparent);
 }
 .slp .sd:disabled { opacity: .44; }
-.slp .sd.f::after { width: 66%; }
+.slp .sd:enabled:hover { background: color-mix(in srgb, var(--tx) 8%, transparent); }
+.slp .sd.f::after { width: min(72%, 22px); }
 .slp .sd.sel::after {
   outline: 2px solid var(--ac);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 .slp .sd.sel.f::after { outline: 2px solid var(--tx); }
 .slp .sd:focus-visible::after { outline: 2px solid var(--focus); }
@@ -72,7 +73,7 @@
   .slp .sd.sel::after { outline-offset: 1px; outline-width: 1.5px; }
 }
 @media (pointer: coarse) {
-  .slp .sy { min-width: calc(var(--w) * 24px); }
+  .slp .sy { min-width: calc(var(--w) * 32px); }
 }
 .slp .bars {
   min-width: 630px;
@@ -265,7 +266,7 @@
   .sleep-metrics small { font-size: 12px; }
   .sleep-key { padding-top: 12px; margin-top: 8px; }
   .sleep-key .lg { font-size: 11px; gap: 8px; }
-  .slp .sy { min-width: calc(var(--w) * 24px); }
+  .slp .sy { min-width: calc(var(--w) * 28px); }
   .slp .bars { min-width: 750px; }
   .sleep-tools { grid-template-columns: minmax(0,1fr); }
   .sleep-tools .sleep-editor { grid-row: auto; }
@@ -287,4 +288,8 @@
   .sleep-metrics b { font-size: 16px; }
   .sleep-metrics b small { font-size: 11px; }
   .sleep-period h2 { font-size: 20px; }
+}
+
+@media (pointer: coarse) and (max-width: 760px) {
+  .slp .sy { min-width: calc(var(--w) * 32px); }
 }

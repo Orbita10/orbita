@@ -322,3 +322,21 @@
   .ins-recent dd { font-size: 18px; }
   .ins-recent small { display: block; }
 }
+
+/* Rolling metrics first, monthly breakdown next, sleep comparison last. */
+.insights .ins-recent {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 12px var(--gutter);
+}
+.insights .ins-recent p { grid-column: 1/-1; }
+.insights .ins-sleep {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.insights .ins-sleep .ins-title, .insights .ins-sleep p { grid-column: 1/-1; }
+@media (max-width: 840px) { .insights .ins-recent { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .insights .ins-sleep { grid-template-columns: 1fr; } }

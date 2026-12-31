@@ -126,13 +126,12 @@ function mCal() {
       <span class="cellMeter"><i style="width:${percent}%"></i></span>${x}/${L.length}</small>` : ""}
     </button>`;
   }
-  return `<div class="cal">${cells}</div>
-    <div class="monthTotals">
+  return `<div class="monthTotals">
       <div>Completed<b>${dn}/${tot}</b></div>
       <div>Average day<b>${cnt ? Math.round((sum / cnt) * 100) + "%" : "—"}</b></div>
       <div title="Consecutive days with at least 70% of tasks completed">Best streak<b>${bs} d</b></div>
       <div>Best day<b>${best ? MON[m - 1].slice(0, 3) + " " + best[0] : "—"}</b></div>
-    </div>`;
+    </div><div class="cal">${cells}</div>`;
 }
 let mv = (() => {
     try {
@@ -820,7 +819,6 @@ function vInsights() {
     <button data-a="mn" aria-label="Next month">${CR}</button>
   </div></header>
   <div class="insights">
-    ${insMonth()}
     <section class="card ins-recent">
       <h2>Last 7 days</h2>
       ${total ? `<dl>
@@ -831,6 +829,7 @@ function vInsights() {
       <p>Each day with at least 70% of tasks complete counts toward the streak.</p>`
       : `<p>No tasks in the last seven days. Plan a task on Today to start tracking your week.</p>`}
     </section>
+    ${insMonth()}
     ${insSleep()}
   </div>`;
 }
@@ -1216,14 +1215,16 @@ function vGoals() {
     <select id="goalSort" aria-label="Sort goals">${[["added","Date added"],["deadline","Deadline"],["progress","Progress"]].map(([v,name]) =>
       `<option value="${v}" ${sort === v ? "selected" : ""}>${name}</option>`).join("")}</select>
   </div>
-  <div class="add goalForm">
+  <div class="goal-workspace"><div class="goal-workspace-main">
+  ${avg == null ? "" : `<div class="goalAverage">Average across active goals <b>${avg}%</b></div>`}
+  <div id="goalResults">${goalResults(filter,query,sort)}</div></div>
+  <aside class="goal-workspace-side">
+  <div class="add goalForm"><h2>New goal</h2><p>Choose a clear outcome, then track progress.</p>
     <input id="gi" value="${esc(title)}" placeholder="What’s your next goal?" aria-label="Goal name" autocomplete="off">
     <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? MON[parse(due).getMonth()].slice(0,3)+" "+parse(due).getDate()+", "+parse(due).getFullYear() : "Target date"}</span></button>
     <div id="goalPicker" popover="auto" role="dialog" aria-label="Choose target date"></div>
     <button class="primary" data-do="newGoal">${ic("plus")}Add goal</button>
   </div>
-  ${avg == null ? "" : `<div class="goalAverage">Average across active goals <b>${avg}%</b></div>`}
-  <div id="goalResults">${goalResults(filter,query,sort)}</div>
   <section class="refl">
     <div class="pair"><h2>Monthly reflection</h2><div class="nav">
       <button data-a="mp" aria-label="Previous month">${CL}</button><strong>${MON[m-1]} ${y}</strong><button data-a="mn" aria-label="Next month">${CR}</button>
@@ -1231,7 +1232,7 @@ function vGoals() {
     <div class="chips">${["What went well", "What got in the way", "What I learned", "Plan for next month"].map((t) => `<button class="chip" data-a="pr" data-t="${t}">+ ${t}</button>`).join("")}</div>
     <textarea id="mr" aria-label="Reflection for ${MON[m-1]} ${y}" placeholder="What’s worth remembering from ${MON[m-1]}?">${esc((S.refl || {})[ym] || "")}</textarea>
     <span class="mu sv">Saved automatically</span>
-  </section>`;
+  </section></aside></div>`;
 }
 document.addEventListener("dragstart", (e) => {
   const t = e.target.closest && e.target.closest(".pt");

@@ -115,10 +115,9 @@
   align-items: center;
   gap: 5px;
 }
-.overview .dial svg { inset: 0; stroke-width: 6; stroke: #d1e3ff42; }
-.overview .dial .graduations { stroke-width: 8; stroke: #d2dff09e; }
-.overview .dial .satellite { stroke-width: 3; }
+.overview .dial svg { inset: 0; stroke-width: 6; stroke: #e4edff45; }
 .overview .dial .fill { stroke-linecap: round; }
+.overview .dial[aria-valuenow="0"] .fill { visibility: hidden; }
 .overview .dial strong {
   font-size: clamp(40px, 9.7cqw, 54px);
   line-height: 1.1;
@@ -175,7 +174,12 @@
   --focus: #fff;
 }
 .layout .hydration { background: #112e49; --water: #8cdcff; --cup: #284d6c; }
-.layout .rest-tile { background: #292343; }
+.layout .rest-tile {
+  background: var(--sf);
+  color: var(--tx);
+  --focus: var(--accent-text);
+  --sleep-accent: var(--k1);
+}
 .wellness :is(.hydration,.rest-tile) h2 {
   display: flex;
   align-items: center;
@@ -193,7 +197,7 @@
   stroke-linecap: round;
 }
 .hydration h2 svg { color: var(--water); }
-.rest-tile h2 svg { color: #cbb9ff; }
+.rest-tile h2 svg { color: var(--sleep-accent); }
 .reading {
   margin: 14px 0 6px;
   color: #c6ddf5;
@@ -249,27 +253,40 @@
 }
 .tide path:nth-child(2) { fill: #379ee44d; }
 .tide path:last-child { fill: #419fec61; }
-.luna {
-  position: absolute;
-  z-index: -1;
-  width: 48%;
-  bottom: 10%;
-  right: 1%;
-  color: #c3adff;
+/* Sleep shows recorded duration and a real target, rather than decorative art. */
+.rest-tile .reading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  color: var(--mu);
+  margin-block: 12px 8px;
 }
-.rest-tile .reading { color: #d2c3f6; }
-.rest-tile .reading span { display: block; margin-top: 4px; }
+.rest-tile .reading b { color: var(--tx); }
+.rest-tile .reading span { font-size: 12px; }
+.sleep-target { margin: 4px 0 14px; }
+.sleep-target-label {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--mu);
+  margin-bottom: 7px;
+}
+.sleep-target-label strong { color: var(--tx); font-weight: 600; }
+.sleep-meter { height: 7px; border-radius: 8px; background: var(--sf2); overflow: hidden; }
+.sleep-meter span { display: block; height: 100%; border-radius: inherit; background: var(--sleep-accent); }
 .rest-tile .link {
   align-self: flex-start;
   margin-top: auto;
-  color: #e2d6ff;
-  background: #433964;
-  border-radius: 22px;
-  min-height: 34px;
+  color: var(--tx);
+  background: var(--sf2);
+  border-radius: 10px;
+  min-height: 36px;
   padding: 0 12px;
   font-size: 13px;
 }
-.rest-tile .link:hover { color: white; background: #594a86; text-decoration: none; }
+.rest-tile .link:hover { color: var(--sleep-accent); background: var(--sf2); text-decoration: none; }
 .layout .notes {
   background: transparent;
   padding: 0 8px;
@@ -465,7 +482,6 @@
   .layout .hydration, .layout .rest-tile { padding: 14px; min-height: 188px; }
   .water-adjust { gap: 6px; }
   .hydration .glasses { gap: 2px; }
-  .luna { bottom: 24%; width: 41%; }
   .overview .panorama { height: 234px; }
   .agenda .routines { --history: 136px; }
 }
@@ -532,7 +548,6 @@
   .layout .hydration, .layout .rest-tile { padding: 14px; }
   .reading { font-size: 12px; }
   .reading b { font-size: 19px; }
-  .luna { width: 42%; bottom: 25%; }
   .water-adjust { gap: 6px; }
   .water-adjust .icon { width: 30px; height: 30px; }
   .water-adjust span { font-size: 11px; }

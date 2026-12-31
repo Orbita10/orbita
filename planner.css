@@ -260,3 +260,20 @@
   .cellMeter { position: absolute; bottom: 4px; inset-inline: 7px; height: 3px; }
   .monthTotals { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* Monthly totals precede the calendar; the week has distinct day columns. */
+.monthTotals { margin: 0 0 var(--gutter); }
+.monthTotals div {
+  padding: 12px var(--panel-pad);
+  background: var(--sf);
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+}
+.mvw .board.w7 { gap: 8px; background: transparent; padding: 0; }
+.mvw .board .dcol {
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  background: var(--sf);
+}
+.mvw .board .dcol.now { border-color: var(--ac); }
+@media (max-width: 600px) { .monthTotals div { padding: 10px; } }

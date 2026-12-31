@@ -68,9 +68,13 @@ function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
   $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div>
+ <div class="nav-label">Plan</div>
  ${[
    ["today", "Today"],
    ["month", "Planner"],
+ ].map(nav).join("")}
+ <div class="nav-label">Track</div>
+ ${[
    ["habits", "Habits"],
    ["goals", "Goals"],
    ["sleep", "Sleep"],
@@ -98,12 +102,10 @@ function progress(tasks, habits) {
   const metric = (icon, done, count, label) =>
     `<span>${ic(icon)} <b>${done}/${count}</b> ${label}${count === 1 ? "" : "s"}</span>`;
   return `<section class="panorama" data-scene="${dashboardScene()}">
- <div class="dial" role="progressbar" aria-label="Daily progress" aria-valuenow="${p}" style="--p:${p};--old:${from}">
+ <div class="dial" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" style="--p:${p};--old:${from}">
  <svg viewBox="0 0 200 200" aria-hidden="true">
-   <circle class="graduations" cx="100" cy="100" r="94" pathLength="100" stroke-dasharray=".21 .79"/>
-   <circle cx="100" cy="100" r="82"/>
-   <circle class="fill" cx="100" cy="100" r="82" pathLength="100"/>
-   <circle class="satellite" cx="182" cy="100" r="6"/>
+   <circle cx="100" cy="100" r="87"/>
+   <circle class="fill" cx="100" cy="100" r="87" pathLength="100"/>
  </svg><strong>${p}%</strong><span>${p === 100 ? "Day complete" : "Daily progress"}</span></div>
  <div class="metrics">${metric("today", a, tasks.length, "task")}${metric("habits", b, habits.length, "habit")}</div></section>`;
 }
@@ -202,13 +204,13 @@ function checkin() {
  </section>
  <section class="rest-tile">
    <h2>${ic("sleep")}Sleep</h2>
-   <svg class="luna" viewBox="0 0 130 120" aria-hidden="true">
-     <circle cx="70" cy="58" r="47" fill="none" stroke="currentColor" stroke-dasharray="1 5"/>
-     <path fill="currentColor" d="M79 25a34 34 0 1 0 24 43A32 32 0 0 1 79 25Z"/>
-     <path fill="#fff" d="M92 31q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10M26 71q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7M108 14l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
-     <ellipse cx="70" cy="60" rx="62" ry="11" transform="rotate(-30 70 60)" fill="none" stroke="currentColor"/>
-   </svg>
-   <div class="reading">${h == null ? `<b>${sGoal()} h</b> goal` : `<b>${fd(mins)}</b><span>Goal · ${sGoal()} h</span>`}</div>
+   <div class="reading"><b>${h == null ? "—" : fd(mins)}</b><span>${h == null ? "Not logged" : S.sleepT?.[day]?.b && S.sleepT?.[day]?.w ? esc(S.sleepT[day].b) + " – " + esc(S.sleepT[day].w) : "Sleep recorded"}</span></div>
+   <div class="sleep-target">
+     <div class="sleep-target-label"><span>Daily target</span><strong>${sGoal()} h</strong></div>
+     <div class="sleep-meter" role="progressbar" aria-label="Sleep target" aria-valuemin="0" aria-valuemax="${Math.round(sGoal() * 60)}" aria-valuenow="${h == null ? 0 : Math.min(mins, Math.round(sGoal() * 60))}" aria-valuetext="${h == null ? "Not logged" : fd(mins) + " recorded"}">
+       <span style="width:${h == null ? 0 : Math.max(0, Math.min(100, mins / (sGoal() * 60) * 100))}%"></span>
+     </div>
+   </div>
    <button class="link" data-do="sleepLog">${h == null ? "Log sleep" : "Edit sleep"} ${CR}</button>
  </section></section>`;
 }

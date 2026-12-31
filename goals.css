@@ -196,3 +196,40 @@
   .goalFoot .icon { height: 30px; }
   .refl .chips .chip { font-size: 12px; padding-inline: 8px; }
 }
+
+/* List on the left; new goal and monthly reflection on the right. */
+.goal-workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(265px, 1fr); gap: var(--gutter); align-items: start; }
+.goal-workspace > * { min-width: 0; }
+.goal-workspace .goalGrid { grid-template-columns: minmax(0, 1fr); }
+.goal-workspace .goalGroup:first-child { margin-top: 0; }
+.goal-workspace .goalAverage { margin: 0 0 14px; }
+[data-v="goals"] .goal-workspace .goalForm {
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--panel-pad);
+  gap: 12px;
+}
+.goal-workspace .goalForm p { font-size: 13px; color: var(--mu); }
+.goal-workspace .goalForm #gi { width: 100%; min-width: 0; flex: auto; background: var(--sf2); border: 1px solid var(--bd); border-radius: var(--radius-sm); }
+.goal-workspace .goalForm #gd { justify-content: flex-start; }
+.goal-workspace .goalForm .primary { justify-content: center; }
+[data-v="goals"] .goal-workspace .refl {
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  background: var(--sf);
+  padding: var(--panel-pad);
+  margin-top: var(--gutter);
+}
+.goal-workspace .refl .nav { width: 100%; justify-content: space-between; }
+@media (max-width: 840px) {
+  .goal-workspace { grid-template-columns: minmax(0, 1fr); }
+  .goal-workspace-side { grid-row: 1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gutter); }
+  [data-v="goals"] .goal-workspace .refl { margin: 0; }
+}
+@media (max-width: 600px) {
+  .goal-workspace-side { display: contents; }
+  .goal-workspace .goalForm { grid-row: 1; }
+  .goal-workspace .refl { grid-row: 3; }
+}
+.goalHead #goalSort { width: auto; flex: 0 1 auto; min-width: 108px; }
+@media (max-width: 600px) { .goalHead #goalSort { width: 100%; min-width: 0; } }

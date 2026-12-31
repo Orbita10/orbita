@@ -461,19 +461,8 @@ h3 {
   stroke-dasharray: var(--p) 100;
   animation: sweep 250ms var(--ease);
 }
-.dial .satellite {
-  fill: #fff5ee;
-  stroke: var(--ac);
-  stroke-width: 2.5;
-  transform-origin: 50% 50%;
-  transform: rotate(calc(var(--p) * 3.6deg));
-  animation: orbit-point 250ms var(--ease);
-}
 @keyframes sweep {
   from { stroke-dasharray: var(--old) 100; }
-}
-@keyframes orbit-point {
-  from { transform: rotate(calc(var(--old) * 3.6deg)); }
 }
 .dial strong {
   font-size: 26px;
@@ -1943,3 +1932,14 @@ body:has(dialog[open]) #toast {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
+
+/* Group navigation without changing the Orbit sidebar theme. */
+.side .nav-label {
+  margin: 10px 14px 3px;
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+@media (max-width: 1000px) { .side .nav-label { display: none; } }

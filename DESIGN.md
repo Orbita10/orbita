@@ -188,3 +188,6 @@ Move the dial and its point together over 250ms. Animate changed water levels ov
 
 Load `today.css` after `base.css` and `orbit.css`. Keep the horizontal navigation and asymmetric composition specific to Today. Planner, Habits, Goals, Sleep, Insights and Settings retain their existing layouts and the desktop mini-calendar rail. The tokens above describe Today. Other views use the shared definitions in `orbit.css`.
 
+
+### Layout refinement
+Keep the original navy, coral, light and dark surface tokens. Group the sidebar into Plan and Track. The daily dashboard retains its original two-column layout and lake artwork, with a single progress arc and a quiet sleep card that shows the recorded duration and target. Planner totals precede the calendar, week columns are separate, Goals has a dedicated creation and reflection column, and Insights begins with the rolling seven-day metrics. Habits radar and Sleep history remain intact; sleep day hit targets are enlarged.

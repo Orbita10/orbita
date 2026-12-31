@@ -56,6 +56,7 @@ const context = vm.createContext({
   testGuest:state("GUEST_PRIVATE"), localStorage,
   fake,
 });
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../i18n.js"), "utf8"),context);
 vm.runInContext(code,context);
 vm.runInContext(stateCode,context);
 vm.runInContext(`

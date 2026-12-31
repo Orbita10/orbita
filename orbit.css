@@ -1970,3 +1970,6 @@ body:has(dialog[open]) #toast {
   .side .profile-desktop-label { display: none; }
   .side .profile-mobile-label { display: block; }
 }
+
+/* Language selection */
+[data-language][aria-pressed="true"] { border-color: var(--ac); color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); }

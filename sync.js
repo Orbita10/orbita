@@ -23,13 +23,13 @@ const statusUpdate = () => {
   }
 };
 function accountStatus() {
-  if (authPhase === "starting") return authErr || "Checking sign-in…";
-  if (authPhase === "signing-out") return "Signing out…";
-  if (!user) return FB_CONFIG && !fb ? "Google connection unavailable" : "Local guest profile";
-  if (syncMsg) return syncMsg;
-  if (!ready) return "Loading your private data…";
-  if (dirty || writing) return "Saving changes…";
-  return "Synced";
+  if (authPhase === "starting") return tr(authErr) || tr("Checking sign-in…");
+  if (authPhase === "signing-out") return tr("Signing out…");
+  if (!user) return FB_CONFIG && !fb ? tr("Google connection unavailable") : tr("Local guest profile");
+  if (syncMsg) return tr(syncMsg);
+  if (!ready) return tr("Loading your private data…");
+  if (dirty || writing) return tr("Saving changes…");
+  return tr("Synced");
 }
 function stopSync() {
   clearTimeout(pushT);
@@ -264,14 +264,14 @@ function openGuest() {
   changeProfile(null);
 }
 function acct() {
-  const label = user ? String(user.displayName || user.email || "Profile") : "Profile";
-  return `<button class="nv profile-nav ${view === "profile" ? "on" : ""}" data-a="v" data-v="profile" ${view === "profile" ? 'aria-current="page"' : ""}>${UI}<span class="profile-desktop-label">${esc(label)}<small id="profileStatus">${esc(accountStatus())}</small></span><span class="profile-mobile-label">Profile</span></button>`;
+  const label = user ? String(user.displayName || user.email || tr("Profile")) : tr("Profile");
+  return `<button class="nv profile-nav ${view === "profile" ? "on" : ""}" data-a="v" data-v="profile" ${view === "profile" ? 'aria-current="page"' : ""}>${UI}<span class="profile-desktop-label">${esc(label)}<small id="profileStatus">${esc(accountStatus())}</small></span><span class="profile-mobile-label">${tr("Profile")}</span></button>`;
 }
 function vProfile() {
-  const details = user ? `<div class="profile-identity"><span class="profile-avatar">${UI}</span><div><h2>${esc(String(user.displayName || "Orbit user"))}</h2><p>${esc(String(user.email || ""))}</p></div></div>` : "";
-  const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>Sign in with Google</button>`;
-  const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>Retry sync</button>${ready && dirty && authPhase === 'account' ? '<button class="chip" data-a="ex">Export backup</button>' + (syncMsg ? '<button class="chip danger" data-a="discardSignOut">Sign out without saving</button>' : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" ? "disabled" : ""}>${LO}Sign out</button></div>` :
-    `<h2>Connect your Google account</h2><p>Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.</p>${google}${!FB_CONFIG ? '<p class="mu">Google sign-in is not configured yet. You can keep using Orbit locally.</p>' : !fb && authErr ? '<button class="chip" data-a="guestLocal">Continue with local guest data</button>' : ""}`;
-  return `<header class="hd"><h1>Profile</h1></header><div class="settings"><section class="card profile-card">${body}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(authErr)}</p>` : ""}</section>
-  ${dataAvailable() ? '<section class="card"><h2>Data &amp; privacy</h2><p>Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.</p><button class="chip" data-a="v" data-v="theme">Open Settings</button></section>' : ""}</div>`;
+  const details = user ? `<div class="profile-identity"><span class="profile-avatar">${UI}</span><div><h2>${esc(String(user.displayName || tr("Orbit user")))}</h2><p>${esc(String(user.email || ""))}</p></div></div>` : "";
+  const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>${tr("Sign in with Google")}</button>`;
+  const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>${tr("Retry sync")}</button>${ready && dirty && authPhase === 'account' ? ("<button class=\"chip\" data-a=\"ex\">"+tr("Export backup")+"</button>") + (syncMsg ? ("<button class=\"chip danger\" data-a=\"discardSignOut\">"+tr("Sign out without saving")+"</button>") : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" ? "disabled" : ""}>${LO}${tr("Sign out")}</button></div>` :
+    `<h2>${tr("Connect your Google account")}</h2><p>${tr("Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.")}</p>${google}${!FB_CONFIG ? ("<p class=\"mu\">"+tr("Google sign-in is not configured yet. You can keep using Orbit locally.")+"</p>") : !fb && authErr ? ("<button class=\"chip\" data-a=\"guestLocal\">"+tr("Continue with local guest data")+"</button>") : ""}`;
+  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
+  ${languagePicker()}${dataAvailable() ? ("<section class=\"card\"><h2>"+tr("Data &amp; privacy")+"</h2><p>"+tr("Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.")+"</p><button class=\"chip\" data-a=\"v\" data-v=\"theme\">"+tr("Open Settings")+"</button></section>") : ""}</div>`;
 }

@@ -1,10 +1,11 @@
 const name = "orbit-" + self.registration.scope + "-";
-const cacheKey = name + "v13";
+const cacheKey = name + "v14";
 const appFiles = [
   "./",
   "index.html",
   "config.js",
   "theme.js",
+  "i18n.js",
   "base.css",
   "orbit.css",
   "today.css",

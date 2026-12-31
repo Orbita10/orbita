@@ -6,8 +6,8 @@ const dateBox = (k = day) =>
 const button = (label, action, cls = "chip") =>
   `<button type="button" class="${cls}" data-do="${action}">${label}</button>`;
 function form(title, fields, submit, handler, left = "") {
-  modal.innerHTML = `<form><div class="pair"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("close", "Close", "close")}</div>
- ${fields}<div role="alert" id="error"></div>${submit ? `<footer>${left}<div class="sp"></div>${button("Cancel", "close")}<button class="primary">${submit}</button></footer>` : ""}</form>`;
+  modal.innerHTML = `<form><div class="pair"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("close", tr("Close"), "close")}</div>
+ ${fields}<div role="alert" id="error"></div>${submit ? `<footer>${left}<div class="sp"></div>${button(tr("Cancel"), "close")}<button class="primary">${submit}</button></footer>` : ""}</form>`;
   modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     handler?.();
@@ -34,22 +34,22 @@ function openEd(id, start, draftInput) {
     b = t?.e || (start != null ? hm(Math.min(start + 60, 1439)) : "");
   let c = t?.c ?? (filter == "all" ? 0 : +filter);
   form(
-    t ? "Edit task" : "Add task",
-    `<label>Task name<input id="et" autocomplete="off" maxlength="140" required placeholder="What needs doing?" value="${esc(t?.t ?? draftInput?.value ?? "")}"></label>
+    t ? tr("Edit task") : tr("Add task"),
+    `<label>${tr("Task name")}<input id="et" autocomplete="off" maxlength="140" required placeholder="${tr("What needs doing?")}" value="${esc(t?.t ?? draftInput?.value ?? "")}"></label>
  <div class="ecat">${CATS.map(([name], i) => `<button class="chip" type="button" data-cat="${i}" aria-pressed="${i === c}"><i class="kd k${i}"></i>${name}</button>`).join("")}</div>
- <div class="fields"><label>Date${dateBox()}</label>${rec ? '<label class="check"><input type="checkbox" id="future">Apply to future repeats</label>' : `<label>Repeat<select id="repeat"><option value="">Never</option><option value="d">Daily</option><option value="w">Weekdays</option><option value="wk">Weekly</option></select></label>`}</div>
- <div class="fields"><label>Start time<input type="time" id="es" value="${a}"></label><label>End time<input type="time" id="ee" value="${b}"></label></div>
- ${button("Remove time", "untimed", "link")}`,
-    t ? "Save changes" : "Add task",
+ <div class="fields"><label>${tr("Date")}${dateBox()}</label>${rec ? ("<label class=\"check\"><input type=\"checkbox\" id=\"future\">"+tr("Apply to future repeats")+"</label>") : `<label>${tr("Repeat")}<select id="repeat"><option value="">${tr("Never")}</option><option value="d">${tr("Daily")}</option><option value="w">${tr("Weekdays")}</option><option value="wk">${tr("Weekly")}</option></select></label>`}</div>
+ <div class="fields"><label>${tr("Start time")}<input type="time" id="es" value="${a}"></label><label>${tr("End time")}<input type="time" id="ee" value="${b}"></label></div>
+ ${button(tr("Remove time"), "untimed", "link")}`,
+    t ? tr("Save changes") : tr("Add task"),
     () => {
       const title = $("et").value.trim(),
         k = $("date").value,
         s = $("es").value,
         e = $("ee").value || (s ? hm(Math.min(1439, mn(s) + 60)) : "");
-      if (!title) return error("Enter a task name.");
-      if (e && (!s || s >= e)) return error("Choose a start time before the end time.");
+      if (!title) return error(tr("Enter a task name."));
+      if (e && (!s || s >= e)) return error(tr("Choose a start time before the end time."));
       const all = $("future")?.checked;
-      if (all && day !== k) return error("Change the date for a single occurrence only.");
+      if (all && day !== k) return error(tr("Change the date for a single occurrence only."));
       const data = { t: title, c, s: s || undefined, e: e || undefined };
       const item = t || { id: S.id++, d: false };
       if (t && day !== k) {
@@ -72,9 +72,9 @@ function openEd(id, start, draftInput) {
       if (draftInput) draftInput.value = "";
       day = k;
       resetDay();
-      finish(t ? "Task updated" : "Task added");
+      finish(t ? tr("Task updated") : tr("Task added"));
     },
-    t ? button("Delete", "deleteTask", "link danger") : "",
+    t ? button(tr("Delete"), "deleteTask", "link danger") : "",
   );
   modal.querySelectorAll("[data-cat]").forEach(
     (btn) =>
@@ -93,21 +93,21 @@ function editHabit(id) {
   const h = S.habits.find((h) => h.id == id),
     selected = new Set(h?.days || [0, 1, 2, 3, 4, 5, 6]);
   form(
-    h ? "Edit habit" : "Add habit",
-    `<label>Habit name<input id="habitName" maxlength="90" value="${esc(h?.n || "")}" required autocomplete="off"></label>
+    h ? tr("Edit habit") : tr("Add habit"),
+    `<label>${tr("Habit name")}<input id="habitName" maxlength="90" value="${esc(h?.n || "")}" required autocomplete="off"></label>
  <div class="weekdays">${DOW.map((d, i) => `<button class="chip" type="button" data-wd="${i}" aria-pressed="${selected.has(i)}">${d}</button>`).join("")}</div>`,
-    h ? "Save changes" : "Add habit",
+    h ? tr("Save changes") : tr("Add habit"),
     () => {
       const n = $("habitName").value.trim();
-      if (!n || !selected.size) return error("Enter a name and choose at least one day.");
+      if (!n || !selected.size) return error(tr("Enter a name and choose at least one day."));
       const data = { n, days: selected.size === 7 ? undefined : [...selected].sort() };
       if (h) {
         Object.assign(h, data);
         delete h.sample;
       } else S.habits.push({ ...data, start: view === "today" ? day : TODAY, id: S.id++ });
-      finish("Habit saved");
+      finish(tr("Habit saved"));
     },
-    h ? button("Delete", "deleteHabit", "link danger") : "",
+    h ? button(tr("Delete"), "deleteHabit", "link danger") : "",
   );
   if (h) modal.querySelector('[data-do="deleteHabit"]').dataset.id = id;
   modal.querySelectorAll("[data-wd]").forEach(
@@ -123,53 +123,53 @@ function logSleep() {
   const t = S.sleepT?.[day],
     g = sGoal();
   form(
-    "Log sleep",
-    `<div class="fields"><label>Bedtime<input type="time" id="bed" required value="${t?.b || "23:00"}"></label><label>Wake-up<input type="time" id="wake" required value="${t?.w || hm((1380 + Math.round(60 * g)) % 1440)}"></label></div><p id="duration"></p>`,
-    "Save sleep",
+    tr("Log sleep"),
+    `<div class="fields"><label>${tr("Bedtime")}<input type="time" id="bed" required value="${t?.b || "23:00"}"></label><label>${tr("Wake-up")}<input type="time" id="wake" required value="${t?.w || hm((1380 + Math.round(60 * g)) % 1440)}"></label></div><p id="duration"></p>`,
+    tr("Save sleep"),
     () => {
       const tm = { b: $("bed").value, w: $("wake").value },
         min = sMin(tm);
-      if (!min) return error("Choose different sleep and wake times.");
+      if (!min) return error(tr("Choose different sleep and wake times."));
       (S.sleepT ??= {})[day] = tm;
       (S.sleep ??= {})[day] = Math.round(min / 30) / 2;
-      finish("Sleep saved");
+      finish(tr("Sleep saved"));
     },
-    S.sleep?.[day] != null ? button("Clear", "clearSleep", "link danger") : "",
+    S.sleep?.[day] != null ? button(tr("Clear"), "clearSleep", "link danger") : "",
   );
   const update = () =>
-    ($("duration").textContent = fd(sMin({ b: $("bed").value, w: $("wake").value }) || 0) + " asleep");
+    ($("duration").textContent = fd(sMin({ b: $("bed").value, w: $("wake").value }) || 0) + tr(" asleep"));
   $("bed").oninput = $("wake").oninput = update;
   update();
 }
 function targets() {
   const days = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   form(
-    "Daily check-in",
-    `<label>Water logged (ml)<input id="ml" type="number" min="0" required value="${S.water?.[day] || 0}"></label>
- <div class="fields"><label>Water target (ml)<input id="waterGoal" type="number" min="250" max="10000" required value="${wGoal()}"></label>
- <label>Sleep target (hours)<input id="sleepGoal" type="number" min="3" max="14" step="0.5" required value="${sGoal()}"></label></div>
- <h3>Mood over seven days</h3><div class="moodWeek">${days.map((k) => `<div>${S.mood[k] != null ? face(S.mood[k]) : "–"}<small>${DOW[(parse(k).getDay() + 6) % 7]}</small></div>`).join("")}</div>`,
-    "Save",
+    tr("Daily check-in"),
+    `<label>${tr("Water logged (ml)")}<input id="ml" type="number" min="0" required value="${S.water?.[day] || 0}"></label>
+ <div class="fields"><label>${tr("Water target (ml)")}<input id="waterGoal" type="number" min="250" max="10000" required value="${wGoal()}"></label>
+ <label>${tr("Sleep target (hours)")}<input id="sleepGoal" type="number" min="3" max="14" step="0.5" required value="${sGoal()}"></label></div>
+ <h3>${tr("Mood over seven days")}</h3><div class="moodWeek">${days.map((k) => `<div>${S.mood[k] != null ? face(S.mood[k]) : "–"}<small>${DOW[(parse(k).getDay() + 6) % 7]}</small></div>`).join("")}</div>`,
+    tr("Save"),
     () => {
       (S.water ??= {})[day] = +$("ml").value;
       S.cfg = { ...S.cfg, water: +$("waterGoal").value, sleep: +$("sleepGoal").value };
-      finish("Check-in saved");
+      finish(tr("Check-in saved"));
     },
-    button("+500 ml", "extra"),
+    button(tr("+500 ml"), "extra"),
   );
 }
 function search() {
   form(
-    "Search Orbit",
-    '<input type="search" id="query" placeholder="Find tasks, habits, notes or goals" aria-label="Search"><div class="results" id="results"></div>',
+    tr("Search Orbit"),
+    ("<input type=\"search\" id=\"query\" placeholder=\""+tr("Find tasks, habits, notes or goals")+"\" aria-label=\""+tr("Search")+"\"><div class=\"results\" id=\"results\"></div>"),
     null,
   );
   const rows = [];
   for (const k of Object.keys(S.tasks).sort().reverse())
     for (const t of S.tasks[k]) rows.push([t.t, k, "today", k]);
-  for (const h of S.habits) rows.push([h.n, "Habit", "habits"]);
-  for (const g of S.goals || []) rows.push([g.t, "Goal", "goals"]);
-  for (const [k, n] of Object.entries(S.notes)) if (n) rows.push([n, "Note · " + k, "today", k]);
+  for (const h of S.habits) rows.push([h.n, tr("Habit"), "habits"]);
+  for (const g of S.goals || []) rows.push([g.t, tr("Goal"), "goals"]);
+  for (const [k, n] of Object.entries(S.notes)) if (n) rows.push([n, tr("Note · ") + k, "today", k]);
   function results() {
     const matched = rows
       .filter(([title]) => title.toLowerCase().includes($("query").value.trim().toLowerCase()))
@@ -180,7 +180,7 @@ function search() {
           ([title, label], i) =>
             `<button type="button" data-index="${i}">${esc(title.slice(0, 120))}<small>${esc(label)}</small></button>`,
         )
-        .join("") || "<p>No matches found.</p>";
+        .join("") || ("<p>"+tr("No matches found.")+"</p>");
     $("results").onclick = (e) => {
       const el = e.target.closest("[data-index]");
       if (!el) return;
@@ -211,7 +211,7 @@ function starter(remove) {
   if (remove) S.habits = S.habits.filter((h) => !h.sample || hDates(h.id).length);
   S.habits.forEach((h) => delete h.sample);
   delete S.starter;
-  finish(remove ? "Unused examples removed" : "Plan saved", snap);
+  finish(remove ? tr("Unused examples removed") : tr("Plan saved"), snap);
 }
 const actions = {
   mode() {
@@ -246,7 +246,7 @@ const actions = {
     $("es").value = $("ee").value = "";
   },
   date() {
-    form("Go to date", dateBox(), "Open day", () => gotoDay($("date").value), button("Today", "today"));
+    form(tr("Go to date"), dateBox(), tr("Open day"), () => gotoDay($("date").value), button(tr("Today"), "today"));
   },
   today: () => gotoDay(TODAY),
   options(d) {
@@ -254,7 +254,7 @@ const actions = {
     if (!t) return;
     form(
       t.t,
-      `<div class="choices">${button("Edit task", "edit")}${button("Move to next day", "move")}${button("Duplicate", "copy")}${S.rec?.some((r) => r.id === t.rid) ? button("Stop repeating", "stop") : ""}${button("Delete task", "deleteTask", "chip danger")}</div>`,
+      `<div class="choices">${button(tr("Edit task"), "edit")}${button(tr("Move to next day"), "move")}${button(tr("Duplicate"), "copy")}${S.rec?.some((r) => r.id === t.rid) ? button(tr("Stop repeating"), "stop") : ""}${button(tr("Delete task"), "deleteTask", "chip danger")}</div>`,
     );
     modal.querySelectorAll(".choices button").forEach((x) => (x.dataset.id = d.id));
   },
@@ -262,44 +262,44 @@ const actions = {
   stop(d) {
     const sn = JSON.stringify(S);
     stopRepeat(bget(day, d.id).rid, day);
-    finish("Repeat stopped", sn);
+    finish(tr("Repeat stopped"), sn);
   },
   move(d) {
     const sn = JSON.stringify(S);
     bmove(day, d.id, shift(day, 1));
-    finish("Moved to next day", sn);
+    finish(tr("Moved to next day"), sn);
   },
   copy(d) {
     const t = { ...bget(day, d.id), id: S.id++, d: false };
     delete t.rid;
     delete t.sample;
     bl(day).push(t);
-    finish("Task duplicated");
+    finish(tr("Task duplicated"));
   },
   deleteTask(d) {
     const sn = JSON.stringify(S);
     bdel(day, d.id);
-    finish("Task deleted", sn);
+    finish(tr("Task deleted"), sn);
   },
   deleteHabit(d) {
     const sn = JSON.stringify(S);
     S.habits = S.habits.filter((h) => h.id != d.id);
     for (const key of Object.keys(S.hab)) if (key.startsWith(d.id + "|")) delete S.hab[key];
-    finish("Habit deleted", sn);
+    finish(tr("Habit deleted"), sn);
   },
   filter() {
     form(
-      "Filter tasks",
-      `<label>Category<select id="category"><option value="all">All categories</option>${CATS.map(([n], i) => `<option value="${i}" ${i == filter ? "selected" : ""}>${n}</option>`).join("")}</select></label>
- <label class="check"><input type="checkbox" id="hide" ${hideDone ? "checked" : ""}>Hide completed tasks</label>`,
-      "Apply",
+      tr("Filter tasks"),
+      `<label>${tr("Category")}<select id="category"><option value="all">${tr("All categories")}</option>${CATS.map(([n], i) => `<option value="${i}" ${i == filter ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+ <label class="check"><input type="checkbox" id="hide" ${hideDone ? "checked" : ""}>${tr("Hide completed tasks")}</label>`,
+      tr("Apply"),
       () => {
         filter = $("category").value;
         hideDone = $("hide").checked;
         modal.close();
         render();
       },
-      button("Reset", "reset"),
+      button(tr("Reset"), "reset"),
     );
   },
   reset() {
@@ -318,18 +318,18 @@ const actions = {
     const sn = JSON.stringify(S);
     delete S.sleep[day];
     if (S.sleepT) delete S.sleepT[day];
-    finish("Sleep cleared", sn);
+    finish(tr("Sleep cleared"), sn);
   },
   erase() {
     form(
-      "Clear all data?",
-      "<p>This removes your plan and tracking history from this browser and any synced account. Export a backup first if you want a copy.</p>",
-      "Clear all data",
+      tr("Clear all data?"),
+      ("<p>"+tr("This removes your plan and tracking history from this browser and any synced account. Export a backup first if you want a copy.")+"</p>"),
+      tr("Clear all data"),
       () => {
         const sn = JSON.stringify(S);
         seed();
         resetDay();
-        finish("Data cleared", sn);
+        finish(tr("Data cleared"), sn);
       },
     );
   },
@@ -380,22 +380,22 @@ modal.addEventListener("click", (e) => {
   if (e.target === modal) modal.close();
 });
 function vTheme() {
-  return `<header class="hd"><h1>Settings</h1></header><div class="settings"><section class="card"><h2>Appearance</h2><div class="tps">${[
-    ["auto", "Match system", "theme"],
-    ["dark", "Navy", "sleep"],
-    ["light", "Light", "sun"],
+  return `<header class="hd"><h1>${tr("Settings")}</h1></header><div class="settings">${languagePicker()}<section class="card"><h2>${tr("Appearance")}</h2><div class="tps">${[
+    ["auto", tr("Match system"), "theme"],
+    ["dark", tr("Navy"), "sleep"],
+    ["light", tr("Light"), "sun"],
   ]
     .map(
       ([id, name, i]) =>
         `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}">${ic(i)}${name}</button>`,
     )
     .join("")}</div></section>
- <section class="card"><h2>Backups</h2><p>${user ? "Your Google account stores its own private data in the cloud. Export a backup for a separate copy." : "Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account."}</p>
- <div class="stp"><button class="chip" data-a="ex">Export backup</button><button class="chip" data-a="im">Import backup</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
- ${hasLegacyGuestBackup() ? `<section class="card"><h2>Previous local backup</h2><p>Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.</p><div class="stp"><button class="chip" data-a="legacyBackup">Download old backup</button><button class="chip danger" data-a="legacyDelete">Remove old backup</button></div></section>` : ""}
- <section class="card"><h2>Account</h2><button class="chip" data-a="v" data-v="profile">Open profile</button></section>
- <section class="card"><h2>Keyboard shortcuts</h2><p>Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.</p></section>
- <section class="card"><h2>Reset Orbit</h2>${button("Clear all data", "erase", "chip danger")}</section></div>`;
+ <section class="card"><h2>${tr("Backups")}</h2><p>${user ? tr("Your Google account stores its own private data in the cloud. Export a backup for a separate copy.") : tr("Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account.")}</p>
+ <div class="stp"><button class="chip" data-a="ex">${tr("Export backup")}</button><button class="chip" data-a="im">${tr("Import backup")}</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
+ ${hasLegacyGuestBackup() ? `<section class="card"><h2>${tr("Previous local backup")}</h2><p>${tr("Older Orbit versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.")}</p><div class="stp"><button class="chip" data-a="legacyBackup">${tr("Download old backup")}</button><button class="chip danger" data-a="legacyDelete">${tr("Remove old backup")}</button></div></section>` : ""}
+ <section class="card"><h2>${tr("Account")}</h2><button class="chip" data-a="v" data-v="profile">${tr("Open profile")}</button></section>
+ <section class="card"><h2>${tr("Keyboard shortcuts")}</h2><p>${tr("Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.")}</p></section>
+ <section class="card"><h2>${tr("Reset Orbit")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section></div>`;
 }
 // Validate the original Orbit v2 format before applying a backup.
 function validate(j) {
@@ -473,18 +473,18 @@ document.addEventListener("change", async (e) => {
     const data = validate(JSON.parse(await f.text()));
     if (epoch !== profileEpoch || !dataAvailable()) return;
     form(
-      "Restore backup?",
-      `<p>Replace your current data with ${Object.values(data.tasks).flat().length} tasks and ${data.habits.length} habits from this backup? Your other tracking data will also be replaced.</p>`,
-      "Restore backup",
+      tr("Restore backup?"),
+      `<p>${tr("Replace your current data with")} ${Object.values(data.tasks).flat().length} ${tr("tasks and")} ${data.habits.length} ${tr("habits from this backup? Your other tracking data will also be replaced.")}</p>`,
+      tr("Restore backup"),
       () => {
         const snap = JSON.stringify(S);
         S = data;
         resetDay();
-        finish("Backup restored", snap);
+        finish(tr("Backup restored"), snap);
       },
     );
   } catch {
-    if (epoch === profileEpoch && dataAvailable()) toast("Could not read this file. Choose an Orbit JSON backup.");
+    if (epoch === profileEpoch && dataAvailable()) toast(tr("Could not read this file. Choose an Orbit JSON backup."));
   }
 });
 if (FB_CONFIG)
@@ -549,9 +549,9 @@ function initGoalCalendar() {
     const d = k && parse(k);
     const text = k
       ? MON[d.getMonth()].slice(0, 3) + " " + d.getDate() + ", " + d.getFullYear()
-      : "Target date";
+      : tr("Target date");
     trigger.querySelector("span").textContent = text;
-    trigger.setAttribute("aria-label", k ? "Target date, " + text : text);
+    trigger.setAttribute("aria-label", k ? tr("Target date, ") + text : text);
     panel.hidePopover();
     trigger.focus({ preventScroll: true });
   }
@@ -585,16 +585,16 @@ function initGoalCalendar() {
     ).join("");
     const unit = months ? "year" : "month";
     panel.innerHTML = `<div class="pickerHead">
-      <button type="button" data-toggle aria-label="${months ? "Show days" : "Choose month and year"}">${months ? y : MON[m] + " " + y}${ic("down")}</button>
-      <button type="button" data-offset="-1" aria-label="Previous ${unit}">${CL}</button>
-      <button type="button" data-offset="1" aria-label="Next ${unit}">${CR}</button>
+      <button type="button" data-toggle aria-label="${months ? tr("Show days") : tr("Choose month and year")}">${months ? y : MON[m] + " " + y}${ic("down")}</button>
+      <button type="button" data-offset="-1" aria-label="${tr("Previous")} ${tr(unit === "year" ? "Year" : "Month")}">${CL}</button>
+      <button type="button" data-offset="1" aria-label="${tr("Next")} ${tr(unit === "year" ? "Year" : "Month")}">${CR}</button>
     </div>
     ${
       months
         ? `<div class="pickerMonths">${monthChoices}</div>`
         : `<div class="pickerDays">${DOW.map((n) => `<span>${n.slice(0, 2)}</span>`).join("")}${days}</div>`
     }
-    <div class="pickerFoot"><button type="button" data-clear>Clear</button><button type="button" data-today>Today</button></div>`;
+    <div class="pickerFoot"><button type="button" data-clear>${tr("Clear")}</button><button type="button" data-today>${tr("Today")}</button></div>`;
     place();
     panel
       .querySelector(focus || (months ? "[data-month][aria-pressed=true]" : '[data-date][tabindex="0"]'))

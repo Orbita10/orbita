@@ -1,5 +1,5 @@
 const name = "orbit-" + self.registration.scope + "-";
-const cacheKey = name + "v17";
+const cacheKey = name + "v18";
 const appFiles = [
   "./",
   "index.html",
@@ -20,7 +20,7 @@ const appFiles = [
   "app.js",
   "actions.js",
   "manifest.webmanifest",
-  "assets/orbit.svg",
+  "assets/orbita-mark.svg",
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/manrope-latin-wght-normal.woff2",

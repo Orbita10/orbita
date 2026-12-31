@@ -68,10 +68,10 @@ function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
   if (!dataAvailable()) {
-    $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbita</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
+    $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
     return;
   }
-  $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbita</div>
+  $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div>
  <div class="nav-label">${tr("Plan")}</div>
  ${[
    ["today", tr("Today")],

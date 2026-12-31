@@ -67,6 +67,10 @@ function miniCalendar() {
 function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
+  if (!dataAvailable()) {
+    $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
+    return;
+  }
   $("side").innerHTML = `<div class="brand"><img src="assets/orbit.svg" alt="">Orbit</div>
  <div class="nav-label">Plan</div>
  ${[
@@ -84,7 +88,6 @@ function side() {
    .join("")}
  ${miniCalendar()}
  <div class="sp"></div><div class="sideEnd">${acct()}${nav(["theme", "Settings", "gear"])}${iconBtn("mode", "Switch color theme", document.documentElement.dataset.theme == "light" ? "sleep" : "sun")}</div>`;
-  if ($("acctbox")) $("acctbox").innerHTML = acct();
 }
 function dashboardScene(hour = new Date().getHours()) {
   if (hour < 5 || hour >= 21) return "night";

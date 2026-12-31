@@ -60,15 +60,20 @@ let TODAY = iso(new Date()),
   view = "today",
   day = TODAY,
   ym = day.slice(0, 7);
-try {
-  S = JSON.parse(localStorage.getItem(K));
-} catch (e) {}
-if (!S || !S.tasks) {
+// The original browser data is the guest profile and is never copied into Google accounts.
+function loadGuest() {
   seed();
-  installStarter();
+  try {
+    const local = JSON.parse(localStorage.getItem(K));
+    if (local && local.tasks) S = local;
+    else if (!FB_CONFIG) installStarter();
+  } catch {}
+  if (!Number.isSafeInteger(S.ts)) S.ts = 1;
 }
-if (S.ts == null) S.ts = 1;
+if (authPhase === "guest") loadGuest();
+else seed();
 function persist() {
+  if (authPhase !== "guest" || user) return;
   try {
     localStorage.setItem(K, JSON.stringify(S));
   } catch (e) {
@@ -76,12 +81,13 @@ function persist() {
   }
 }
 function save() {
+  if (!dataAvailable()) return;
   const undo = document.getElementById("toast");
   if (undo?._s && undo._after !== JSON.stringify(S)) {
     undo.className = "";
     undo._s = null;
   }
-  S.ts = Date.now();
+  S.ts = Math.max(Date.now(), (Number.isSafeInteger(S.ts) ? S.ts : 0) + 1);
   persist();
   push();
 }
@@ -269,7 +275,35 @@ function vHabits() {
   <section class="card hl"><div class="pair"><h2>Monthly tracker</h2><span class="mu">${MON[o.m - 1]} ${o.y}</span></div>${rows}</section>`;
 }
 let lv = "";
+function resetProfileUI() {
+  const dialog = $("modal");
+  if (dialog.open) dialog.close();
+  dialog.replaceChildren();
+  $("app").replaceChildren();
+  $("side").replaceChildren();
+  $("toast")?.remove();
+  clearTimeout(toastT);
+  document.querySelectorAll(".confetti").forEach(el => el.remove());
+  view = "profile";
+  day = TODAY;
+  ym = TODAY.slice(0,7);
+  resetDay();
+  ws = hsel = hed = ED = null;
+  pp = {};
+  tlk = lv = "";
+  sh = 7.5;
+  sel = TODAY;
+  sy = +TODAY.slice(0,4);
+  sMo = ym;
+  sm = "year";
+  bcat = 0;
+  hr = "30";
+  wed = sed = false;
+  swp = false;
+  window.scrollTo(0,0);
+}
 function render() {
+  if (!dataAvailable()) view = "profile";
   const quickDraft = $("quickTitle")?.dataset.k === day ? $("quickTitle").value : "",
     previous = document.activeElement?.dataset;
   const activeKey = previous?.a ?? previous?.do;
@@ -296,7 +330,9 @@ function render() {
           ? vSleep()
           : view == "theme"
             ? vTheme()
-            : view == "insights"
+            : view == "profile"
+              ? vProfile()
+              : view == "insights"
               ? vInsights()
               : view == "goals"
                 ? vGoals()
@@ -325,6 +361,7 @@ function render() {
     tlk = k;
   }
   if (view === "sleep") initSleepMap(x, fresh);
+  statusUpdate();
 }
 function shift(k, v) {
   const d = parse(k);
@@ -341,6 +378,8 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.a,
     D = b.dataset;
+  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal"].includes(a)) return;
+  if (a === "v" && !dataAvailable() && D.v !== "profile") return;
   if (a == "v") {
     view = D.v;
     ws = null;
@@ -369,9 +408,10 @@ document.addEventListener("click", (e) => {
       return;
     }
   } else if (a == "dh") {
-    const sn = JSON.stringify(S);
+    const sn = JSON.stringify(S), epoch = profileEpoch;
     b.closest(".hrow").classList.add("out");
     setTimeout(() => {
+      if (epoch !== profileEpoch || !dataAvailable()) return;
       S.habits = S.habits.filter((h) => h.id != D.h);
       Object.keys(S.hab).forEach((k) => {
         if (k.split("|")[0] == D.h) delete S.hab[k];
@@ -449,7 +489,16 @@ document.addEventListener("click", (e) => {
     signIn();
     return;
   } else if (a == "so") {
-    fb.Au.signOut(fb.auth);
+    void signOut();
+    return;
+  } else if (a == "guestLocal") {
+    openGuest();
+    return;
+  } else if (a == "retry") {
+    void retrySync();
+    return;
+  } else if (a == "discardSignOut") {
+    form("Sign out without saving?", "<p>Unsaved changes will be lost. Export a backup first if you want to keep them.</p>", "Sign out", () => { modal.close(); void signOut(true); });
     return;
   } else if (a == "pr") {
     S.refl = S.refl || {};
@@ -590,6 +639,7 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("input", (e) => {
+  if (!dataAvailable() || !document.contains(e.target)) return;
   if (e.target.id == "nt") {
     S.notes[day] = e.target.value;
     save();
@@ -1578,6 +1628,7 @@ document.addEventListener("visibilitychange", () => {
 });
 updateClock();
 document.addEventListener("keydown", (e) => {
+  if (!dataAvailable()) return;
   if (document.querySelector("dialog[open]") || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (view == "today") {

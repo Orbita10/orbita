@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validSnapshot() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['json', 'ts'])
+          && data.keys().hasOnly(['json', 'ts'])
+          && data.json is string
+          && data.json.size() > 0 && data.json.size() <= 900000
+          && data.ts is int && data.ts >= 0;
+    }
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && validSnapshot();
+      allow update: if owner(uid) && validSnapshot()
+                    && request.resource.data.ts > resource.data.ts;
+      // Clients cannot list accounts, delete documents, or access subcollections.
+    }
+  }
+}

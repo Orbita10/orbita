@@ -371,7 +371,7 @@ document.addEventListener("submit", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() == "k" && !modal.open) {
+  if (dataAvailable() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() == "k" && !modal.open) {
     e.preventDefault();
     search();
   }
@@ -390,9 +390,9 @@ function vTheme() {
         `<button class="tp ${getT() == id ? "on" : ""}" data-a="tm" data-t="${id}">${ic(i)}${name}</button>`,
     )
     .join("")}</div></section>
- <section class="card"><h2>Backups</h2><p>Orbit saves data in this browser. Export a backup before changing devices, browsers or website addresses.</p>
+ <section class="card"><h2>Backups</h2><p>${user ? "Your Google account stores its own private data in the cloud. Export a backup for a separate copy." : "Orbit saves guest data in this browser. Export a backup before changing devices, browsers or website addresses."}</p>
  <div class="stp"><button class="chip" data-a="ex">Export backup</button><button class="chip" data-a="im">Import backup</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
- ${FB_CONFIG ? `<section class="card"><h2>Account</h2><div id="acctbox">${acct()}</div></section>` : ""}
+ <section class="card"><h2>Account</h2><button class="chip" data-a="v" data-v="profile">Open profile</button></section>
  <section class="card"><h2>Keyboard shortcuts</h2><p>Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.</p></section>
  <section class="card"><h2>Reset Orbit</h2>${button("Clear all data", "erase", "chip danger")}</section></div>`;
 }
@@ -464,11 +464,13 @@ function validate(j) {
 }
 document.addEventListener("change", async (e) => {
   if (e.target.id !== "fi") return;
+  const epoch = profileEpoch;
   const f = e.target.files[0];
   if (!f) return;
   e.target.value = "";
   try {
     const data = validate(JSON.parse(await f.text()));
+    if (epoch !== profileEpoch || !dataAvailable()) return;
     form(
       "Restore backup?",
       `<p>Replace your current data with ${Object.values(data.tasks).flat().length} tasks and ${data.habits.length} habits from this backup? Your other tracking data will also be replaced.</p>`,
@@ -481,13 +483,15 @@ document.addEventListener("change", async (e) => {
       },
     );
   } catch {
-    toast("Could not read this file. Choose an Orbit JSON backup.");
+    if (epoch === profileEpoch && dataAvailable()) toast("Could not read this file. Choose an Orbit JSON backup.");
   }
 });
 if (FB_CONFIG)
   fbInit().catch(() => {
-    authErr = "Cloud sync unavailable";
-    side();
+    authErr = "Google connection unavailable. Reload when online.";
+    // Do not reveal local records while authentication is unresolved.
+    view = "profile";
+    render();
   });
 render();
 

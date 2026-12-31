@@ -1,174 +1,277 @@
+// Google authentication and owner-scoped Firestore snapshots.
+// Signed-in data is memory-only; the legacy browser key belongs exclusively to Guest.
 const FB_CONFIG = window.FB_CONFIG || null;
-let fb = null,
-  user = null,
-  unsub = null,
-  pushT = null,
-  pend = null,
-  syncMsg = "",
-  authErr = "";
-const typing = () => {
-  const a = document.activeElement;
-  return a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
-};
-function apply(d) {
-  S = validate(JSON.parse(d.json));
-  S.ts = d.ts;
-  persist();
-  render();
-}
-document.addEventListener("focusout", () => {
-  if (pend)
-    setTimeout(() => {
-      const d = pend;
-      pend = null;
-      if (d && d.ts > S.ts) apply(d);
-    }, 0);
-});
-function mergeS(a, b) {
-  const o = JSON.parse(JSON.stringify(a));
-  o.tasks = o.tasks || {};
-  o.habits = o.habits || [];
-  o.hab = o.hab || {};
-  o.id = Math.max(o.id || 100, b.id || 100);
-  Object.keys(b.tasks || {}).forEach((k) => {
-    const x = o.tasks[k] || [],
-      y = b.tasks[k];
-    if (y.length > x.length) o.tasks[k] = y;
-  });
-  const m = {};
-  (b.habits || []).forEach((h) => {
-    let x = o.habits.find((z) => z.n == h.n);
-    if (!x) {
-      x = { id: o.id++, n: h.n };
-      o.habits.push(x);
-    }
-    m[h.id] = x.id;
-  });
-  Object.keys(b.hab || {}).forEach((k) => {
-    const [i, d] = k.split("|");
-    if (m[i] != null) o.hab[m[i] + "|" + d] = 1;
-  });
-  ["sleep", "notes", "mood", "refl", "water", "sleepT"].forEach((f) => {
-    o[f] = { ...(b[f] || {}), ...(o[f] || {}) };
-  });
-  o.cfg = { ...(b.cfg || {}), ...(o.cfg || {}) };
-  ["goals", "inbox"].forEach((f) => {
-    const x = (o[f] = o[f] || []);
-    (b[f] || []).forEach((g) => {
-      if (!x.some((z) => z.t == g.t)) x.push({ ...g, id: o.id++ });
-    });
-  });
-  if (b.plan && !o.plan) o.plan = b.plan;
-  return o;
-}
-function push() {
-  if (!user) return;
-  clearTimeout(pushT);
-  pushT = setTimeout(pushNow, 700);
-}
-async function pushNow() {
-  pushT = null;
-  if (!user || !fb) return;
-  try {
-    await fb.F.setDoc(fb.F.doc(fb.db, "users", user.uid), { json: JSON.stringify(S), ts: S.ts });
-    syncMsg = "";
-  } catch (e) {
-    syncMsg = "err";
+let fb = null, user = null, authPhase = FB_CONFIG ? "starting" : "guest",
+  profileEpoch = 0, unsub = null, pushT = null, pending = null,
+  cloudBase = null, ready = false, dirty = false, writing = null,
+  syncMsg = "", authErr = "", signInBusy = false;
+const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || "");
+const isCurrent = (epoch, uid) =>
+  epoch === profileEpoch && user?.uid === uid && fb?.auth.currentUser?.uid === uid;
+const dataAvailable = () => authPhase === "guest" || (authPhase === "account" && ready);
+const statusUpdate = () => {
+  const el = document.getElementById("accountStatus");
+  if (el) el.textContent = accountStatus();
+  const nav = document.getElementById("profileStatus");
+  if (nav) nav.textContent = accountStatus();
+  const retry = document.getElementById("retrySync");
+  if (retry) retry.hidden = !user || !syncMsg;
+  const warning = document.getElementById("syncWarning");
+  if (warning) {
+    warning.hidden = !user || !syncMsg;
+    warning.textContent = user && syncMsg ? accountStatus() : "";
   }
-  side();
+};
+function accountStatus() {
+  if (authPhase === "starting") return authErr || "Checking sign-in…";
+  if (authPhase === "signing-out") return "Signing out…";
+  if (!user) return FB_CONFIG && !fb ? "Google connection unavailable" : "Local guest profile";
+  if (syncMsg) return syncMsg;
+  if (!ready) return "Loading your private data…";
+  if (dirty || writing) return "Saving changes…";
+  return "Synced";
 }
 function stopSync() {
-  if (unsub) {
-    unsub();
-    unsub = null;
+  clearTimeout(pushT);
+  pushT = null;
+  unsub?.();
+  unsub = null;
+  pending = null;
+  cloudBase = null;
+  ready = false;
+  dirty = false;
+  writing = null;
+  syncMsg = "";
+}
+// Every asynchronous operation captures this epoch. Even callbacks delivered after
+// unsubscribe cannot act on another user's state or update their status.
+function changeProfile(next) {
+  if (authPhase === "account" && next?.uid === user?.uid && next) {
+    user = next;
+    return;
+  }
+  const starting = authPhase === "starting";
+  ++profileEpoch;
+  stopSync();
+  user = next || null;
+  authPhase = user ? "account" : "guest";
+  authErr = "";
+  resetProfileUI();
+  if (user) {
+    seed();
+    view = "profile";
+    render();
+    startSync();
+  } else {
+    loadGuest();
+    view = starting ? "today" : "profile";
+    render();
   }
 }
+function readSnapshot(snap) {
+  if (!snap.exists()) return { ts: null, state: null };
+  const d = snap.data();
+  if (!d || typeof d.json !== "string" || !Number.isSafeInteger(d.ts) || d.ts < 0)
+    throw new Error("Invalid cloud snapshot");
+  const state = validate(JSON.parse(d.json));
+  state.ts = d.ts;
+  return { ts: d.ts, state };
+}
+function applySnapshot(snapshot) {
+  cloudBase = snapshot.ts;
+  if (snapshot.state) S = snapshot.state;
+  else seed();
+  ready = true;
+  pending = null;
+  syncMsg = "";
+  render();
+}
 function startSync() {
-  stopSync();
-  const uid = user.uid,
-    mk = "orbit-m-" + uid;
-  unsub = fb.F.onSnapshot(
-    fb.F.doc(fb.db, "users", uid),
-    (snap) => {
-      let fm = null;
-      try {
-        fm = localStorage.getItem(mk);
-      } catch (e) {}
-      const done = () => {
-        try {
-          localStorage.setItem(mk, "1");
-        } catch (e) {}
-      };
-      if (!snap.exists()) {
-        S.ts = Date.now();
-        persist();
-        pushNow();
-        done();
-        return;
+  const epoch = profileEpoch, uid = user.uid, ref = fb.F.doc(fb.db, "users", uid);
+  unsub?.();
+  unsub = fb.F.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    if (!isCurrent(epoch, uid) || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+    try {
+      const remote = readSnapshot(snap);
+      if (!ready) {
+        applySnapshot(remote);
+      } else if (remote.ts != null && (cloudBase == null || remote.ts > cloudBase)) {
+        // Never replace an edited local snapshot. The transaction below detects
+        // a concurrent edit, instead of silently overwriting another device.
+        if (dirty || writing || typing()) {
+          pending = remote;
+        } else applySnapshot(remote);
       }
-      const d = snap.data();
-      if (!fm) {
-        S = mergeS(validate(JSON.parse(d.json)), S);
-        S.ts = Date.now();
-        persist();
-        render();
-        pushNow();
-        done();
-        return;
-      }
-      if (d.ts > S.ts) {
-        const x = { json: d.json, ts: d.ts };
-        typing() ? (pend = x) : apply(x);
-      } else if (d.ts < S.ts && !pushT) push();
+    } catch {
+      syncMsg = "Cloud data could not be read. No data was overwritten.";
+      statusUpdate();
+    }
+  }, () => {
+    if (!isCurrent(epoch, uid)) return;
+    syncMsg = "Cannot access cloud data. Check your connection and permissions.";
+    statusUpdate();
+  });
+}
+document.addEventListener("focusout", () => {
+  const epoch = profileEpoch;
+  if (pending) setTimeout(() => {
+    if (epoch === profileEpoch && pending && !dirty && !writing && !typing() && authPhase === "account") {
+      if (pending.ts != null && (cloudBase == null || pending.ts > cloudBase)) applySnapshot(pending);
+      else pending = null;
+    }
+  }, 0);
+});
+function push() {
+  if (!user || !ready || authPhase !== "account") return;
+  dirty = true;
+  clearTimeout(pushT);
+  const epoch = profileEpoch, uid = user.uid;
+  pushT = setTimeout(() => { if (isCurrent(epoch, uid)) void pushNow(); }, 700);
+  statusUpdate();
+}
+async function pushNow() {
+  clearTimeout(pushT);
+  pushT = null;
+  if (!user || !ready || !dirty) return true;
+  if (writing) {
+    await writing;
+    return !dirty;
+  }
+  const epoch = profileEpoch, uid = user.uid;
+  if (!isCurrent(epoch, uid)) return false;
+  const expected = cloudBase, ref = fb.F.doc(fb.db, "users", uid);
+  // Capture the payload before awaiting anything; callbacks must not read S later.
+  const ts = Math.max(Date.now(), (expected ?? 0) + 1, S.ts || 0);
+  S.ts = ts;
+  const json = JSON.stringify(S);
+  if (new TextEncoder().encode(json).length > 900000) {
+    syncMsg = "Cloud storage limit reached. Export a backup.";
+    statusUpdate();
+    return false;
+  }
+  const operation = (async () => {
+    try {
+      await fb.F.runTransaction(fb.db, async tx => {
+        if (!isCurrent(epoch, uid)) throw new Error("profile-changed");
+        const current = await tx.get(ref);
+        if (!isCurrent(epoch, uid)) throw new Error("profile-changed");
+        if ((current.exists() ? current.data().ts : null) !== expected) throw new Error("sync-conflict");
+        tx.set(ref, { json, ts });
+      });
+      if (!isCurrent(epoch, uid)) return;
+      cloudBase = ts;
+      dirty = JSON.stringify(S) !== json;
       syncMsg = "";
-      side();
-    },
-    (e) => {
-      syncMsg = "err";
-      side();
-    },
-  );
+      if (pending?.ts != null && pending.ts <= ts) pending = null;
+    } catch (e) {
+      if (!isCurrent(epoch, uid)) return;
+      syncMsg = e.message === "sync-conflict"
+        ? "Another device changed your data. Export a backup before reloading."
+        : "Changes are not saved to the cloud. Retry or export a backup.";
+    }
+  })();
+  writing = operation;
+  statusUpdate();
+  await operation;
+  if (!isCurrent(epoch, uid)) return false;
+  writing = null;
+  if (dirty && !syncMsg && authPhase === "account") push();
+  else if (!dirty && pending && pending.ts != null && (cloudBase == null || pending.ts > cloudBase) && authPhase === "account" && !typing()) applySnapshot(pending);
+  statusUpdate();
+  return !dirty;
+}
+async function retrySync() {
+  if (!user || !fb) return;
+  if (!ready) startSync();
+  else if (dirty) await pushNow();
+  else startSync();
 }
 async function fbInit() {
-  const V = "10.12.2",
-    G = "https://www.gstatic.com/firebasejs/" + V + "/",
-    [A, Au, F] = await Promise.all([
-      import(G + "firebase-app.js"),
-      import(G + "firebase-auth.js"),
-      import(G + "firebase-firestore.js"),
-    ]);
-  const app = A.initializeApp(FB_CONFIG),
-    auth = Au.getAuth(app);
-  fb = { Au, F, auth, db: F.getFirestore(app) };
-  Au.getRedirectResult(auth).catch((e) => {
-    authErr = e.code;
-    side();
+  const V = "13.5.1", G = "https://www.gstatic.com/firebasejs/" + V + "/";
+  const [A, Au, F] = await Promise.all([
+    import(G + "firebase-app.js"), import(G + "firebase-auth.js"), import(G + "firebase-firestore.js")
+  ]);
+  const app = A.initializeApp(FB_CONFIG);
+  const auth = Au.initializeAuth(app, {
+    persistence: Au.browserSessionPersistence,
+    popupRedirectResolver: Au.browserPopupRedirectResolver,
   });
-  Au.onAuthStateChanged(auth, (u) => {
-    user = u;
-    if (u) {
-      authErr = "";
-      startSync();
-    } else stopSync();
-    side();
+  fb = { Au, F, auth, db: F.initializeFirestore(app, { localCache: F.memoryLocalCache() }) };
+  Au.onAuthStateChanged(auth, changeProfile, () => {
+    authErr = "Could not verify your sign-in. Reload to try again.";
+    statusUpdate();
+    render();
   });
 }
 async function signIn() {
+  if (!fb || user || signInBusy || authPhase !== "guest") return;
   authErr = "";
+  signInBusy = true;
+  render();
   try {
-    await fb.Au.signInWithPopup(fb.auth, new fb.Au.GoogleAuthProvider());
+    const provider = new fb.Au.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await fb.Au.signInWithPopup(fb.auth, provider);
   } catch (e) {
-    if (e.code == "auth/popup-blocked" || e.code == "auth/operation-not-supported-in-this-environment")
-      fb.Au.signInWithRedirect(fb.auth, new fb.Au.GoogleAuthProvider());
-    else if (e.code != "auth/popup-closed-by-user" && e.code != "auth/cancelled-popup-request") {
-      authErr = e.code;
-      side();
+    authErr = e.code === "auth/popup-blocked" ? "Allow pop-ups for Orbit and try again."
+      : e.code === "auth/unauthorized-domain" ? "This website is not authorized for Google sign-in."
+      : e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request" ? ""
+      : "Google sign-in failed. Please try again.";
+  } finally {
+    signInBusy = false;
+    render();
+  }
+}
+async function signOut(discard = false) {
+  if (!user || !fb || authPhase === "signing-out") return;
+  const epoch = profileEpoch, uid = user.uid;
+  authPhase = "signing-out";
+  clearTimeout(pushT);
+  pushT = null;
+  resetProfileUI();
+  render();
+  // If there are pending edits, wait for a confirmed save. Do not discard them
+  // on a network error; bring the same account back and allow manual backup.
+  if (!discard && (dirty || writing)) {
+    let saved = await pushNow();
+    if (!saved && isCurrent(epoch, uid) && !syncMsg) saved = await pushNow();
+    if (!isCurrent(epoch, uid)) return;
+    if (!saved) {
+      authPhase = "account";
+      syncMsg ||= "Changes are not saved. Retry synchronization or export a backup.";
+      render();
+      return;
+    }
+  }
+  try {
+    await fb.Au.signOut(fb.auth);
+    // onAuthStateChanged normally performs the transition; cover the event gap.
+    if (epoch === profileEpoch && !fb.auth.currentUser) changeProfile(null);
+  } catch {
+    if (isCurrent(epoch, uid)) {
+      authPhase = "account";
+      syncMsg = "Sign-out failed. Try again.";
+      render();
     }
   }
 }
+window.addEventListener("beforeunload", e => {
+  if (user && dirty) { e.preventDefault(); e.returnValue = ""; }
+});
+window.addEventListener("online", () => { if (user && dirty && !writing) void pushNow(); });
+function openGuest() {
+  if (fb || authPhase !== "starting" || !authErr) return;
+  changeProfile(null);
+}
 function acct() {
-  if (!fb) return "";
-  if (!user)
-    return `<button class="nv" data-a="gi"><span>${UI}</span>Sign in with Google</button>${authErr ? `<div class="mu" style="font-size:11px;padding:0 12px">${esc(authErr)}</div>` : ""}`;
-  return `<div class="acct">${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '<span class="av"></span>'}<div><b>${esc(user.displayName || user.email || "You")}</b><small>${syncMsg ? "Sync problem" : "Synced"}</small></div><button data-a="so" title="Sign out" aria-label="Sign out">${LO}</button></div>`;
+  const label = user ? String(user.displayName || user.email || "Profile") : "Profile";
+  return `<button class="nv profile-nav ${view === "profile" ? "on" : ""}" data-a="v" data-v="profile" ${view === "profile" ? 'aria-current="page"' : ""}>${UI}<span class="profile-desktop-label">${esc(label)}<small id="profileStatus">${esc(accountStatus())}</small></span><span class="profile-mobile-label">Profile</span></button>`;
+}
+function vProfile() {
+  const details = user ? `<div class="profile-identity"><span class="profile-avatar">${UI}</span><div><h2>${esc(String(user.displayName || "Orbit user"))}</h2><p>${esc(String(user.email || ""))}</p></div></div>` : "";
+  const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>Sign in with Google</button>`;
+  const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>Retry sync</button>${ready && dirty && authPhase === 'account' ? '<button class="chip" data-a="ex">Export backup</button>' + (syncMsg ? '<button class="chip danger" data-a="discardSignOut">Sign out without saving</button>' : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" ? "disabled" : ""}>${LO}Sign out</button></div>` :
+    `<h2>Connect your Google account</h2><p>Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.</p>${google}${!FB_CONFIG ? '<p class="mu">Google sign-in is not configured yet. You can keep using Orbit locally.</p>' : !fb && authErr ? '<button class="chip" data-a="guestLocal">Continue with local guest data</button>' : ""}`;
+  return `<header class="hd"><h1>Profile</h1></header><div class="settings"><section class="card profile-card">${body}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(authErr)}</p>` : ""}</section>
+  ${dataAvailable() ? '<section class="card"><h2>Data &amp; privacy</h2><p>Each Google account has its own data. Guest data stays in this browser. You can export or import a backup explicitly in Settings.</p><button class="chip" data-a="v" data-v="theme">Open Settings</button></section>' : ""}</div>`;
 }

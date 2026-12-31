@@ -1,0 +1,124 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const code = fs.readFileSync(path.join(__dirname, "../sync.js"), "utf8");
+const state = (secret, ts=1) => ({
+  tasks: {"2026-12-31": [{id: 1, t:secret, c:0, d:false}]},
+  habits: [], hab: {}, notes: {"2026-12-31":secret}, mood:{}, id: 100, ts
+});
+const snapshot = (record, fromCache=false, hasPendingWrites=false) => ({
+  exists: () => record != null,
+  data: () => record,
+  metadata: {fromCache, hasPendingWrites}
+});
+const record = (s) => ({json: JSON.stringify(s), ts:s.ts});
+const doc = new Map(), listeners = [], jobs = [];
+let nextTimer = 0;
+const timers = new Map();
+const auth = {currentUser:null};
+let failWrite = false, holdWrite = false, releaseWrite;
+const fake = {
+  auth, db: {},
+  Au: {signOut: async () => { auth.currentUser=null; run("changeProfile(null)"); }},
+  F: {
+    doc: (_, collection, uid) => collection + "/" + uid,
+    onSnapshot: (ref, options, cb, err) => {
+      const l={ref,cb,err,closed:false}; listeners.push(l);
+      return () => { l.closed=true; };
+    },
+    runTransaction: async (_, update) => {
+      let write;
+      const tx = {
+        get: async ref => snapshot(doc.get(ref)),
+        set: (ref,value) => { write={ref,value}; }
+      };
+      if (holdWrite) await new Promise(resolve=>{releaseWrite=resolve;});
+      if(failWrite) throw Error("offline");
+      await update(tx);
+      assert.ok(write);
+      // Enforce the same UID path as rules; SDK client tests do not emulate Firestore.
+      assert.equal(write.ref,"users/"+auth.currentUser?.uid);
+      doc.set(write.ref,write.value); jobs.push(write);
+    }
+  }
+};
+const context = vm.createContext({
+  window:{FB_CONFIG:{projectId:"isolated-test"},addEventListener(){}},
+  document:{activeElement:null, addEventListener(){},getElementById(){return null}},
+  Date, TextEncoder, console,
+  setTimeout:(fn)=>{timers.set(++nextTimer,fn); return nextTimer;},
+  clearTimeout:(id)=>timers.delete(id),
+  testGuest:state("GUEST_PRIVATE"),
+  fake,
+});
+vm.runInContext(code,context);
+vm.runInContext(`
+  let S, view, renders=0, cleared=0;
+  function seed(){S={tasks:{},habits:[],hab:{},notes:{},mood:{},id:100,ts:0};}
+  function validate(x) {if (!x.tasks||!Array.isArray(x.habits)) throw Error("invalid"); return x;}
+  function resetProfileUI(){cleared++;}
+  function loadGuest(){S=JSON.parse(JSON.stringify(testGuest));}
+  function render(){renders++;}
+  function esc(x){return x;}
+  fb=fake;
+  seed();
+`,context);
+const run = s => vm.runInContext(s,context);
+const user = uid => ({uid,email:uid+"@example.test"});
+const switchTo = uid => {
+  context.next=uid?user(uid):null; auth.currentUser=context.next;
+  run("changeProfile(next)");
+};
+const textState = ()=>run("JSON.stringify(S)");
+const deliver=(l, data, cache=false,pending=false)=>l.cb(snapshot(data,cache,pending));
+const check=(name, fn)=>{fn();console.log("PASS",name);};
+(async()=>{
+  check("Startup fails closed",()=>assert.equal(run("dataAvailable()"),false));
+  switchTo(null);
+  check("Guest state is independent",()=>assert.match(textState(),/GUEST_PRIVATE/));
+  doc.set("users/A",record(state("ALPHA_PRIVATE",10)));
+  switchTo("A");
+  const a=listeners.at(-1);
+  check("No guest content shown while A loads",()=>{assert.equal(run("dataAvailable()"),false);assert.doesNotMatch(textState(),/GUEST_PRIVATE/);});
+  deliver(a,doc.get("users/A"),true);
+  check("Cache ignored before server authentication",()=>assert.equal(run("dataAvailable()"),false));
+  deliver(a,doc.get("users/A"));
+  check("A receives only its own record",()=>{assert.equal(run("dataAvailable()"),true);assert.match(textState(),/ALPHA_PRIVATE/);assert.doesNotMatch(textState(),/GUEST_PRIVATE/);});
+  run(`S.notes["2026-12-31"]="ALPHA_EDIT"; push();`);
+  assert.ok(await run("pushNow()"));
+  check("A edits save only to A",()=>{assert.match(doc.get("users/A").json,/ALPHA_EDIT/);assert.equal(doc.has("users/B"),false);});
+  // Capture a scheduled callback and a deferred remote update, then switch identities.
+  run(`S.notes["2026-12-31"]="ALPHA_UNSAVED"; push();`);
+  const oldTimer=[...timers.values()].at(-1);
+  deliver(a,record(state("ALPHA_REMOTE",Date.now()+100)));
+  switchTo("B");
+  const b=listeners.at(-1);
+  check("Switch removes prior state and cancels subscription",()=>{assert.equal(a.closed,true);assert.equal(run("pending"),null);assert.equal(run("dataAvailable()"),false);assert.doesNotMatch(textState(),/ALPHA|GUEST/);});
+  oldTimer();
+  deliver(a,record(state("ALPHA_LATE",123456)));
+  deliver(b,undefined);
+  check("New B stays empty; stale A callback cannot write B",()=>{assert.equal(run("dataAvailable()"),true);assert.doesNotMatch(textState(),/ALPHA|GUEST/);assert.equal(doc.has("users/B"),false);});
+  run(`S.notes["2026-12-31"]="BETA_PRIVATE"; push();`);
+  await run("pushNow()");
+  check("B saves independently",()=>{assert.match(doc.get("users/B").json,/BETA_PRIVATE/);assert.doesNotMatch(doc.get("users/B").json,/ALPHA|GUEST/);});
+  // Simulate an update that was waiting for the network when the auth identity changes.
+  run(`S.notes["2026-12-31"]="BETA_LATE"; push();`);
+  holdWrite=true; const late=run("pushNow()");
+  switchTo("A"); const a2=listeners.at(-1); deliver(a2,doc.get("users/A"));
+  holdWrite=false; releaseWrite(); await late;
+  check("In-flight B write rejected after account switch",()=>{assert.match(textState(),/ALPHA_EDIT/);assert.doesNotMatch(textState(),/BETA/);assert.doesNotMatch(doc.get("users/B").json,/BETA_LATE/);});
+  // A server-side concurrent revision blocks overwrite and preserves the local edit.
+  run(`S.notes["2026-12-31"]="ALPHA_CONFLICT_LOCAL"; push();`);
+  const remote=record(state("ALPHA_NEW_DEVICE",Date.now()+1000));doc.set("users/A",remote);
+  deliver(a2,remote);
+  assert.equal(await run("pushNow()"),false);
+  check("Concurrent edit cannot silently overwrite server",()=>{assert.match(doc.get("users/A").json,/ALPHA_NEW_DEVICE/);assert.match(textState(),/ALPHA_CONFLICT_LOCAL/);assert.match(run("syncMsg"),/Another device/);});
+  await run("signOut()");
+  check("Failed save prevents silent sign-out data loss",()=>assert.equal(run("user.uid"),"A"));
+  await run("signOut(true)");
+  check("Explicit discard signs out and restores only guest",()=>{assert.equal(run("user"),null);assert.match(textState(),/GUEST_PRIVATE/);assert.doesNotMatch(textState(),/ALPHA|BETA/);});
+  switchTo("B");deliver(listeners.at(-1),doc.get("users/B"));
+  check("Returning to B restores B exactly",()=>{assert.match(textState(),/BETA_PRIVATE/);assert.doesNotMatch(textState(),/ALPHA|GUEST/);});
+  check("All committed writes remain owner-scoped",()=>{assert.equal(jobs.length,2);assert.equal(jobs[0].ref,"users/A");assert.equal(jobs[1].ref,"users/B");});
+})().catch(e=>{console.error(e);process.exitCode=1;});

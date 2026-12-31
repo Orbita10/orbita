@@ -1943,3 +1943,30 @@ body:has(dialog[open]) #toast {
   text-transform: uppercase;
 }
 @media (max-width: 1000px) { .side .nav-label { display: none; } }
+
+/* Profile uses Orbit's existing theme. No third-party avatar requests. */
+.side .profile-nav { flex-basis: 100%; min-width: 0; }
+.profile-nav > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-nav small { display: block; font-size: 10px; font-weight: 400; color: var(--mu); overflow: hidden; text-overflow: ellipsis; }
+.profile-card { display: grid; gap: var(--space-4); }
+.profile-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.profile-identity > div { min-width: 0; overflow-wrap: anywhere; }
+.profile-avatar { flex: 0 0 52px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--sf2); color: var(--accent-text); }
+.profile-avatar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.profile-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-actions button { display: inline-flex; gap: 8px; align-items: center; }
+.profile-actions button[hidden] { display: none; }
+.profile-card .google-login { width: fit-content; background: var(--sf2); color: var(--tx); border: 1px solid var(--bd); }
+.profile-card .google-login svg { width: 20px; height: 20px; stroke: none; }
+#syncWarning { padding: 10px 18px; background: var(--sf2); color: var(--tx); text-align: center; font-size: 13px; }
+@media(max-width:1000px) {
+  .side .profile-nav { flex-basis: 0; }
+  .profile-nav > span { max-width: 100%; }
+  .profile-nav small { display: none; }
+}
+
+.side .profile-mobile-label { display: none; }
+@media (max-width:1000px) {
+  .side .profile-desktop-label { display: none; }
+  .side .profile-mobile-label { display: block; }
+}

@@ -1,5 +1,14 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "The original cloud record is intact. Download a copy before attempting recovery.": ["Исходные облачные данные сохранены. Скачайте копию перед восстановлением.", "Asl bulut ma’lumotlari saqlangan. Tiklashdan oldin nusxasini yuklab oling."],
+ "Download original cloud data": ["Скачать исходные облачные данные", "Asl bulut ma’lumotlarini yuklab olish"],
+ "The plan is invalid or too large. Export a backup before leaving.": ["План повреждён или слишком большой. Скачайте резервную копию перед выходом.", "Reja yaroqsiz yoki juda katta. Chiqishdan oldin zaxira nusxasini yuklab oling."],
+ "Guest data recovery": ["Восстановление гостевых данных", "Mehmon ma’lumotlarini tiklash"],
+ "The stored guest plan is invalid and was left untouched. Download the original, then import a valid backup or explicitly clear it.": ["Сохранённый гостевой план повреждён и не изменён. Скачайте оригинал, затем импортируйте исправную копию или очистите данные.", "Saqlangan mehmon rejasi yaroqsiz va o‘zgartirilmadi. Asl nusxani yuklab oling, keyin to‘g‘ri zaxirani import qiling yoki ma’lumotlarni tozalang."],
+ "Download original guest data": ["Скачать исходные гостевые данные", "Asl mehmon ma’lumotlarini yuklab olish"],
+ "Guest data needs recovery. Changes are not saved. Open Settings.": ["Гостевые данные требуют восстановления. Изменения не сохраняются. Откройте настройки.", "Mehmon ma’lumotlarini tiklash kerak. O‘zgarishlar saqlanmaydi. Sozlamalarni oching."],
+ "Cloud access was revoked. Sign in again.": ["Облачный доступ отозван. Войдите снова.", "Bulutga kirish bekor qilindi. Qayta kiring."],
+ "Backups are unencrypted. Keep them private.": ["Резервные копии не зашифрованы. Храните их в безопасности.", "Zaxira nusxalari shifrlanmagan. Ularni xavfsiz saqlang."],
  "Account": [
   "Аккаунт",
   "Akkaunt"

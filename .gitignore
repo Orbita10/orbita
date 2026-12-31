@@ -3,3 +3,8 @@
 /test-results/
 /node_modules/
 /Orbita-hosting.zip
+
+/dist/
+/firebase-debug.log
+/firestore-debug.log
+/ui-debug.log

@@ -59,7 +59,7 @@ const pad = (n) => String(n).padStart(2, "0"),
   esc = (s) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 let TODAY = iso(new Date()),
-  S,
+  S, guestRecovery = false, guestUnsaved = false,
   view = "today",
   day = TODAY,
   ym = day.slice(0, 7);
@@ -67,21 +67,32 @@ let TODAY = iso(new Date()),
 // untouched as a manual backup; it is not part of the active guest profile.
 function loadGuest() {
   seed();
+  guestRecovery = guestUnsaved = false;
   try {
-    const local = JSON.parse(localStorage.getItem(K));
-    if (local && local.tasks) S = local;
-    else if (!FB_CONFIG) installStarter();
-  } catch {}
-  if (!Number.isSafeInteger(S.ts)) S.ts = 1;
+    const raw = localStorage.getItem(K);
+    if (raw !== null) {
+      try { S = parsePlan(raw); }
+      catch { guestRecovery = true; }
+    } else if (!FB_CONFIG) installStarter();
+  } catch { document.getElementById("warning").hidden = false; }
+  if (!Number.isSafeInteger(S.ts) || S.ts > Date.now() + MAX_CLOCK_SKEW) S.ts = 1;
 }
 if (authPhase === "guest") loadGuest();
 else seed();
 function persist() {
   if (authPhase !== "guest" || user) return;
+  guestUnsaved = true;
+  if (guestRecovery) return;
   try {
-    localStorage.setItem(K, JSON.stringify(S));
-  } catch (e) {
-    document.getElementById("warning").hidden = false;
+    const raw = JSON.stringify(S);
+    parsePlan(raw);
+    localStorage.setItem(K, raw);
+    guestUnsaved = false;
+    const warning = document.getElementById("warning");
+    if (warning) warning.hidden = true;
+  } catch {
+    const warning = document.getElementById("warning");
+    if (warning) warning.hidden = false;
   }
 }
 function save() {
@@ -91,7 +102,8 @@ function save() {
     undo.className = "";
     undo._s = null;
   }
-  S.ts = Math.max(Date.now(), (Number.isSafeInteger(S.ts) ? S.ts : 0) + 1);
+  const now = Date.now();
+  S.ts = Math.max(now, Number.isSafeInteger(S.ts) && S.ts <= now + MAX_CLOCK_SKEW ? S.ts + 1 : 0);
   persist();
   push();
 }
@@ -218,7 +230,7 @@ function boardTask(t, k, prev, next) {
 function mBoard() {
   const W = WS();
   let tot = 0, dn = 0, busy = null;
-  const add = k => `<div class="boardAdd"><input class="bin" data-c="${k}" placeholder="${tr("Add task")}" aria-label="${tr("Add task to")} ${k}" autocomplete="off">
+  const add = k => `<div class="boardAdd"><input class="bin" maxlength="140" data-c="${k}" placeholder="${tr("Add task")}" aria-label="${tr("Add task to")} ${k}" autocomplete="off">
     <button data-do="boardAdd" data-c="${k}" aria-label="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`;
   const columns = DOW.map((name, i) => {
     const k = shift(W, i);
@@ -398,7 +410,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.a,
     D = b.dataset;
-  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal"].includes(a)) return;
+  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal", "recoverCloud"].includes(a)) return;
   if (a === "v" && !dataAvailable() && D.v !== "profile") return;
   if (a == "v") {
     view = D.v;
@@ -407,7 +419,8 @@ document.addEventListener("click", (e) => {
     if (view == "today") day = TODAY;
     else ym = day.slice(0, 7);
   } else if (a == "tg") {
-    const t = S.tasks[day].find((t) => t.id == D.i);
+    const t = S.tasks[day]?.find((t) => t.id == D.i);
+    if (!t) return;
     t.d = !t.d;
     if (
       t.d &&
@@ -494,6 +507,18 @@ document.addEventListener("click", (e) => {
     });
   } else if (a == "ex") {
     downloadBackup(JSON.stringify(S), "orbita-backup-" + TODAY + ".json");
+    return;
+  } else if (a == "recoverCloud") {
+    if (cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid))
+      downloadBackup(cloudRecovery.raw, "orbita-cloud-recovery-" + TODAY + ".json");
+    return;
+  } else if (a == "recoverGuest") {
+    if (authPhase === "guest" && !user && guestRecovery) {
+      try {
+        const raw = localStorage.getItem(K);
+        if (raw !== null) downloadBackup(raw, "orbita-guest-recovery-" + TODAY + ".json");
+      } catch { toast(tr("Legacy backup is unavailable.")); }
+    }
     return;
   } else if (a == "legacyBackup") {
     // Never automatically load legacy data; export is an explicit local action.
@@ -1117,17 +1142,19 @@ function hBest(id) {
   const h = S.habits.find((x) => x.id == id),
     ks = hDates(id);
   if (!h || !ks.length) return 0;
-  let b = 0,
-    r = 0,
-    d = ks[0];
-  while (d <= TODAY) {
-    if (hSch(h, d)) {
-      if (S.hab[id + "|" + d]) {
-        r++;
-        if (r > b) b = r;
-      } else if (d != TODAY) r = 0;
+  let b = 0, r = 0, previous = null;
+  for (const d of ks) {
+    if (d > TODAY) break;
+    if (!hSch(h, d) || !S.hab[id + "|" + d]) continue;
+    if (previous) {
+      // At least one scheduled day occurs in every seven days. Never walk
+      // empty years from an imported or maliciously dated record.
+      if (shift(previous, 7) < d) r = 0;
+      else for (let k = shift(previous, 1); k < d; k = shift(k, 1))
+        if (hSch(h, k)) { r = 0; break; }
     }
-    d = shift(d, 1);
+    b = Math.max(b, ++r);
+    previous = d;
   }
   return b;
 }
@@ -1307,7 +1334,7 @@ function vGoals() {
   <div id="goalResults">${goalResults(filter,query,sort)}</div></div>
   <aside class="goal-workspace-side">
   <div class="add goalForm"><h2>${tr("New goal")}</h2><p>${tr("Choose a clear outcome, then track progress.")}</p>
-    <input id="gi" value="${esc(title)}" placeholder="${tr("What’s your next goal?")}" aria-label="${tr("Goal name")}" autocomplete="off">
+    <input id="gi" maxlength="1000" value="${esc(title)}" placeholder="${tr("What’s your next goal?")}" aria-label="${tr("Goal name")}" autocomplete="off">
     <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? MON[parse(due).getMonth()].slice(0,3)+" "+parse(due).getDate()+", "+parse(due).getFullYear() : tr("Target date")}</span></button>
     <div id="goalPicker" popover="auto" role="dialog" aria-label="${tr("Choose target date")}"></div>
     <button class="primary mint-action" data-do="newGoal">${ic("plus")}${tr("Add goal")}</button>
@@ -1343,6 +1370,7 @@ document.addEventListener("dragover", (e) => {
   c.classList.add("over");
 });
 document.addEventListener("drop", (e) => {
+  if (!dataAvailable()) return;
   const c = e.target.closest && e.target.closest(".dcol");
   if (!c || !document.querySelector(".pt.dragging")) return;
   e.preventDefault();
@@ -1356,7 +1384,7 @@ document.addEventListener("drop", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   const t = e.target;
-  if (e.key != "Enter" || !t.classList) return;
+  if (!dataAvailable() || e.key != "Enter" || !t.classList) return;
   if (t.classList.contains("bin")) {
     addBoardTask(t);
   } else if (t.id == "gi") {
@@ -1380,7 +1408,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
-  if (t.classList && t.classList.contains("gr")) {
+  if (dataAvailable() && t.classList && t.classList.contains("gr")) {
     const g = (S.goals || []).find((x) => x.id == t.dataset.g);
     if (g) {
       g.p = +t.value;
@@ -1394,6 +1422,7 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (!dataAvailable()) return;
   if (e.target.id === "bcat") bcat = +e.target.value;
   if (e.target.classList && e.target.classList.contains("gr")) {
     const id = e.target.dataset.g;

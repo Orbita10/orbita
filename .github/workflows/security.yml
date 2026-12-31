@@ -1,0 +1,24 @@
+name: Orbita security checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static-and-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Validate JavaScript and account isolation
+        run: |
+          for file in *.js tools/*.cjs; do node --check "$file"; done
+          node tools/auth-isolation.cjs
+          node tools/theme-prefs.cjs
+          node tools/i18n.cjs
+          node tools/planet.cjs
+      - name: Build allowlisted static artifact
+        run: node tools/build-hosting.cjs

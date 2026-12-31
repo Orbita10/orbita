@@ -1,5 +1,5 @@
 const name = "orbit-" + self.registration.scope + "-";
-const cacheKey = name + "v18";
+const cacheKey = name + "v19";
 const appFiles = [
   "./",
   "index.html",
@@ -15,6 +15,7 @@ const appFiles = [
   "sleep.css",
   "insights.css",
   "appearance.css",
+  "security.js",
   "sync.js",
   "planner.js",
   "app.js",
@@ -29,7 +30,7 @@ const appFiles = [
 ];
 const urls = new Set(appFiles.map((file) => new URL(file, self.registration.scope).href));
 self.addEventListener("install", (event) =>
-  event.waitUntil(caches.open(cacheKey).then((c) => c.addAll(appFiles))),
+  event.waitUntil(caches.open(cacheKey).then((c) => c.addAll(appFiles.map(file => new Request(file, {cache:"reload"}))))),
 );
 self.addEventListener("activate", (event) =>
   event.waitUntil(
@@ -46,17 +47,13 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(cacheKey);
-      if (r.destination === "image") {
-        const image = await cache.match(r);
-        if (image) return image;
-      }
-      try {
-        const response = await fetch(r);
-        if (response.ok) await cache.put(r, response.clone());
-        return response;
-      } catch {
-        return (await cache.match(r)) || Response.error();
-      }
+      const stored = await cache.match(r);
+      if (stored) return stored;
+      // On first load or a missing asset, never cache redirected or opaque content.
+      const response = await fetch(r);
+      if (response.ok && response.type === "basic" && !response.redirected)
+        await cache.put(r, response.clone());
+      return response;
     })(),
   );
 });

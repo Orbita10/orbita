@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://www.gstatic.com https://orbit-f608c.firebaseapp.com https://apis.google.com; frame-src https://orbit-f608c.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
     <title>Orbita — Daily planner</title>
     <link rel="icon" href="assets/orbita-mark.svg" />
@@ -24,6 +26,7 @@
     <div id="warning" role="alert" hidden>
       Storage unavailable. Export a backup in Settings before closing this page.
     </div>
+    <div id="guestRecoveryWarning" role="alert" hidden></div>
     <div id="syncWarning" role="status" hidden></div>
     <div class="shell">
       <nav class="side" id="side" aria-label="Main"></nav>
@@ -32,6 +35,7 @@
     <dialog id="modal" aria-labelledby="modalTitle"></dialog>
     <noscript>Enable JavaScript to use Orbita.</noscript>
     <script src="config.js"></script>
+    <script src="security.js"></script>
     <script src="sync.js"></script>
     <script src="planner.js"></script>
     <script src="app.js"></script>

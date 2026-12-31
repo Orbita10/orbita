@@ -1,12 +1,11 @@
 const TVI = { timeline: 0, list: 1 },
   modal = $("modal");
-const validDate = (k) => typeof k == "string" && /^[1-9]\d{3}-\d\d-\d\d$/.test(k) && iso(parse(k)) === k;
 const dateBox = (k = day) =>
   `<input type="date" id="date" min="1000-01-01" max="9999-12-31" value="${k}" required>`;
 const button = (label, action, cls = "chip") =>
   `<button type="button" class="${cls}" data-do="${action}">${label}</button>`;
 function form(title, fields, submit, handler, left = "") {
-  modal.innerHTML = `<form><div class="pair"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("close", tr("Close"), "close")}</div>
+  modal.innerHTML = `<form autocomplete="off"><div class="pair"><h2 id="modalTitle">${esc(title)}</h2>${iconBtn("close", tr("Close"), "close")}</div>
  ${fields}<div role="alert" id="error"></div>${submit ? `<footer>${left}<div class="sp"></div>${button(tr("Cancel"), "close")}<button class="primary">${submit}</button></footer>` : ""}</form>`;
   modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
@@ -145,7 +144,7 @@ function targets() {
   const days = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   form(
     tr("Daily check-in"),
-    `<label>${tr("Water logged (ml)")}<input id="ml" type="number" min="0" required value="${S.water?.[day] || 0}"></label>
+    `<label>${tr("Water logged (ml)")}<input id="ml" type="number" min="0" max="1000000" required value="${S.water?.[day] || 0}"></label>
  <div class="fields"><label>${tr("Water target (ml)")}<input id="waterGoal" type="number" min="250" max="10000" required value="${wGoal()}"></label>
  <label>${tr("Sleep target (hours)")}<input id="sleepGoal" type="number" min="3" max="14" step="0.5" required value="${sGoal()}"></label></div>
  <h3>${tr("Mood over seven days")}</h3><div class="moodWeek">${days.map((k) => `<div>${S.mood[k] != null ? face(S.mood[k]) : "–"}<small>${DOW[(parse(k).getDay() + 6) % 7]}</small></div>`).join("")}</div>`,
@@ -337,6 +336,7 @@ const actions = {
       tr("Clear all data"),
       () => {
         const sn = JSON.stringify(S);
+        if (authPhase === "guest") guestRecovery = false;
         seed();
         resetDay();
         finish(tr("Data cleared"), sn);
@@ -345,7 +345,7 @@ const actions = {
   },
 };
 function water(ml) {
-  (S.water ??= {})[day] = Math.max(0, ml);
+  (S.water ??= {})[day] = Math.max(0, Math.min(1000000, ml));
   save();
   render();
 }
@@ -366,10 +366,10 @@ function gotoDay(k) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
-  if (b) actions[b.dataset.do](b.dataset);
+  if (b && dataAvailable() && Object.hasOwn(actions, b.dataset.do)) actions[b.dataset.do](b.dataset);
 });
 document.addEventListener("submit", (e) => {
-  if (e.target.id != "quick") return;
+  if (e.target.id != "quick" || !dataAvailable()) return;
   e.preventDefault();
   const t = $("quickTitle").value.trim();
   if (t) {
@@ -407,77 +407,13 @@ function vTheme() {
       <span class="glass-text"><b>${tr("Glass effect")}</b><small>${tr("Translucent surfaces and soft reflections")}</small></span><span class="glass-switch" aria-hidden="true"></span>
     </button></section>
  <section class="card"><h2>${tr("Backups")}</h2><p>${user ? tr("Your Google account stores its own private data in the cloud. Export a backup for a separate copy.") : tr("Your guest data stays in this browser and is restored every time you switch to Guest. It never mixes with a Google account.")}</p>
+ <p class="mu">${tr("Backups are unencrypted. Keep them private.")}</p>
  <div class="stp"><button class="chip" data-a="ex">${tr("Export backup")}</button><button class="chip" data-a="im">${tr("Import backup")}</button><input type="file" id="fi" accept=".json,application/json" hidden></div></section>
  ${hasLegacyGuestBackup() ? `<section class="card"><h2>${tr("Previous local backup")}</h2><p>${tr("Older Orbita versions used a shared browser key. Those records are kept separately and never loaded into the new guest or any Google account. Download the backup if you need it. Remove it after downloading on a shared device.")}</p><div class="stp"><button class="chip" data-a="legacyBackup">${tr("Download old backup")}</button><button class="chip danger" data-a="legacyDelete">${tr("Remove old backup")}</button></div></section>` : ""}
+ ${guestRecovery && authPhase === "guest" ? `<section class="card"><h2>${tr("Guest data recovery")}</h2><p>${tr("The stored guest plan is invalid and was left untouched. Download the original, then import a valid backup or explicitly clear it.")}</p><button class="chip" data-a="recoverGuest">${tr("Download original guest data")}</button></section>` : ""}
  <section class="card"><h2>${tr("Account")}</h2><button class="chip" data-a="v" data-v="profile">${tr("Open profile")}</button></section>
  <section class="card"><h2>${tr("Keyboard shortcuts")}</h2><p>${tr("Use N to add a task, the arrow keys to switch days, T for today and Ctrl or ⌘ + K to search.")}</p></section>
  <section class="card"><h2>${tr("Reset Orbita")}</h2>${button(tr("Clear all data"), "erase", "chip danger")}</section></div>`;
-}
-// Validate the original Orbita v2 format before applying a backup.
-function validate(j) {
-  const check = (ok) => {
-    if (!ok) throw new Error("Invalid backup");
-  };
-  const obj = (o) => o && typeof o === "object" && !Array.isArray(o);
-  const time = (s) => !s || (typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s));
-  const id = (i) => Number.isSafeInteger(i) && i >= 0;
-  const days = (a) => Array.isArray(a) && a.length > 0 && a.every((n) => id(n) && n < 7);
-  const str = (s) => typeof s === "string";
-  const task = (t) => {
-    check(
-      id(t.id) &&
-        str(t.t) &&
-        id(t.c) &&
-        t.c < 4 &&
-        time(t.s) &&
-        time(t.e) &&
-        !!t.s === !!t.e &&
-        (!t.rid || id(t.rid)),
-    );
-  };
-  check(obj(j) && obj(j.tasks) && Array.isArray(j.habits) && id(j.id));
-  check(!j.plan || (days(j.plan.days) && [1, 2].includes(j.plan.w)));
-  for (const f of ["inbox", "rec", "goals"]) check(!j[f] || Array.isArray(j[f]));
-  for (const f of ["notes", "mood", "sleep", "water", "hab", "refl", "sleepT", "cfg", "skip"]) {
-    j[f] ??= {};
-    check(obj(j[f]));
-  }
-  for (const [k, items] of Object.entries(j.tasks)) {
-    check(validDate(k) && Array.isArray(items));
-    items.forEach(task);
-  }
-  for (const h of j.habits)
-    check(id(h.id) && str(h.n) && (!h.days || days(h.days)) && (!h.start || validDate(h.start)));
-  for (const k of Object.keys(j.hab)) check(/^\d+\|/.test(k) && validDate(k.split("|")[1]));
-  for (const t of j.inbox || []) task(t);
-  for (const r of j.rec || []) {
-    task(r);
-    check(validDate(r.start) && ["w", "d", "wk"].includes(r.r));
-  }
-  for (const g of j.goals || [])
-    check(
-      id(g.id) &&
-        str(g.t) &&
-        (!g.due || validDate(g.due)) &&
-        Number.isFinite(g.p) &&
-        g.p >= 0 &&
-        g.p <= 100 &&
-        (!g.prev || Number.isFinite(g.prev)),
-    );
-  for (const k of ["water", "sleep", "mood", "sleepT", "notes"])
-    for (const [d, x] of Object.entries(j[k])) {
-      check(validDate(d));
-      check(
-        k === "notes"
-          ? str(x)
-          : k === "sleepT"
-            ? obj(x) && time(x.b) && time(x.w)
-            : Number.isFinite(x) && x >= 0,
-      );
-    }
-  for (const x of Object.values(j.refl)) check(str(x));
-  for (const x of Object.values(j.cfg)) check(Number.isFinite(x) && x > 0);
-  return j;
 }
 document.addEventListener("change", async (e) => {
   if (e.target.id !== "fi") return;
@@ -486,14 +422,18 @@ document.addEventListener("change", async (e) => {
   if (!f) return;
   e.target.value = "";
   try {
-    const data = validate(JSON.parse(await f.text()));
+    const limit = user ? CLOUD_MAX_BYTES : BACKUP_MAX_BYTES;
+    if (f.size > limit) throw new Error("Oversized backup");
+    const data = parsePlan(await f.text(), limit);
     if (epoch !== profileEpoch || !dataAvailable()) return;
     form(
       tr("Restore backup?"),
       `<p>${tr("Replace your current data with")} ${Object.values(data.tasks).flat().length} ${tr("tasks and")} ${data.habits.length} ${tr("habits from this backup? Your other tracking data will also be replaced.")}</p>`,
       tr("Restore backup"),
       () => {
+        if (epoch !== profileEpoch || !dataAvailable()) return;
         const snap = JSON.stringify(S);
+        if (authPhase === "guest") guestRecovery = false;
         S = data;
         resetDay();
         finish(tr("Backup restored"), snap);

@@ -39,7 +39,7 @@ The Profile tab supports Google sign-in once Firebase is configured. The active 
 4. Test permissions with Firebase's Firestore emulator/Rules Playground before production. Validate denied reads/writes for unauthenticated visitors and a different authenticated UID. Then verify real Google sign-in and sign-out with two disposable accounts, including concurrent saves, reload and a disconnected network.
 5. The configured preview initializes the real Firebase Web SDK and enables the sign-in button. Do not publish to GitHub before owner approval. Real Google OAuth on the authorized published domain and a separate disposable live Google account still require a final check.
    
-See https://firebase.google.com/docs/auth/web/google-signin and https://firebase.google.com/docs/firestore/security/rules-conditions. Run `node tools/auth-isolation.cjs` for deterministic client-side tests. For a local backend verification with Java 21, install the development-only dependencies `firebase`, `@firebase/rules-unit-testing`, `firebase-tools@14` and run `firebase emulators:exec --only auth,firestore --project demo-orbit "node tools/firestore-rules.cjs && node tools/firebase-auth-integration.cjs"`. The latter creates two isolated local Google-provider identities with mock ID tokens; it must never contact production. The 20 client checks, 15 Firestore rules checks, and two-user SDK integration test passed in the local emulator. Real Google OAuth and deployed production rules still require verification after configuring the actual project.
+See https://firebase.google.com/docs/auth/web/google-signin and https://firebase.google.com/docs/firestore/security/rules-conditions. Run `node tools/auth-isolation.cjs` for deterministic client-side tests. For a local backend verification with Java 25 (Firebase CLI 16), install the development-only dependencies `firebase`, `@firebase/rules-unit-testing`, `firebase-tools@16.0.1` and run `firebase emulators:exec --only auth,firestore --project demo-orbit "node tools/firestore-rules.cjs && node tools/firebase-auth-integration.cjs"`. The latter creates two isolated local Google-provider identities with mock ID tokens; it must never contact production. The security review candidate expands coverage to 26 client isolation checks, 26 Firestore rule checks, a two-user SDK integration, and browser, CSP, and offline checks. See SECURITY.md. Real Google OAuth and deployed production rules still require verification after configuring the actual project.
 
 ## Maintenance
 
@@ -53,3 +53,7 @@ For future design work, keep PRODUCT.md, DESIGN.md, .impeccable/design.json and 
 ## Local verification
 
 With Node.js available, run `node tools/preview.cjs` from the project root and open [Orbita](http://127.0.0.1:4187/). For the optional browser checks, install `playwright-core@1.55.0` in a development environment with Edge installed and run `node tools/smoke.cjs` while the preview is running. The tests use an isolated browser profile and save screen captures to test-results.
+
+## Security review candidate
+
+See [SECURITY.md](SECURITY.md) for the tested hardening, optional allowlisted Hosting build, rollout gates and remaining production risks. Keep the demo emulator separate from real user data.

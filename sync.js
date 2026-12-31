@@ -3,13 +3,18 @@
 const FB_CONFIG = window.FB_CONFIG || null;
 let fb = null, user = null, authPhase = FB_CONFIG ? "starting" : "guest",
   profileEpoch = 0, unsub = null, pushT = null, pending = null,
-  cloudBase = null, ready = false, dirty = false, writing = null,
+  cloudBase = null, cloudRecovery = null, ready = false, dirty = false, writing = null,
   syncMsg = "", authErr = "", signInBusy = false;
 const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || "");
 const isCurrent = (epoch, uid) =>
   epoch === profileEpoch && user?.uid === uid && fb?.auth.currentUser?.uid === uid;
 const dataAvailable = () => authPhase === "guest" || (authPhase === "account" && ready);
 const statusUpdate = () => {
+  const recovery = document.getElementById("guestRecoveryWarning");
+  if (recovery) {
+    recovery.hidden = !(authPhase === "guest" && guestRecovery);
+    recovery.textContent = recovery.hidden ? "" : tr("Guest data needs recovery. Changes are not saved. Open Settings.");
+  }
   const el = document.getElementById("accountStatus");
   if (el) el.textContent = accountStatus();
   const nav = document.getElementById("profileStatus");
@@ -38,6 +43,7 @@ function stopSync() {
   unsub = null;
   pending = null;
   cloudBase = null;
+  cloudRecovery = null;
   ready = false;
   dirty = false;
   writing = null;
@@ -73,17 +79,26 @@ function readSnapshot(snap) {
   const d = snap.data();
   if (!d || typeof d.json !== "string" || !Number.isSafeInteger(d.ts) || d.ts < 0)
     throw new Error("Invalid cloud snapshot");
-  const state = validate(JSON.parse(d.json));
+  const state = parsePlan(d.json, CLOUD_MAX_BYTES);
   state.ts = d.ts;
   return { ts: d.ts, state };
 }
 function applySnapshot(snapshot) {
   cloudBase = snapshot.ts;
+  cloudRecovery = null;
   if (snapshot.state) S = snapshot.state;
   else seed();
   ready = true;
   pending = null;
   syncMsg = "";
+  render();
+}
+function lockCloudSession() {
+  ++profileEpoch;
+  stopSync();
+  resetProfileUI();
+  seed();
+  syncMsg = "Cloud access was revoked. Sign in again.";
   render();
 }
 function startSync() {
@@ -95,7 +110,7 @@ function startSync() {
       const remote = readSnapshot(snap);
       if (!ready) {
         applySnapshot(remote);
-      } else if (remote.ts != null && (cloudBase == null || remote.ts > cloudBase)) {
+      } else if (remote.ts !== cloudBase) {
         // Never replace an edited local snapshot. The transaction below detects
         // a concurrent edit, instead of silently overwriting another device.
         if (dirty || writing || typing()) {
@@ -103,20 +118,27 @@ function startSync() {
         } else applySnapshot(remote);
       }
     } catch {
+      const raw = snap.exists() ? snap.data()?.json : null;
+      cloudRecovery = typeof raw === "string" && raw.length <= BACKUP_MAX_BYTES ? { epoch, uid, raw } : null;
       syncMsg = "Cloud data could not be read. No data was overwritten.";
+      render();
+    }
+  }, error => {
+    if (!isCurrent(epoch, uid)) return;
+    if (error?.code === "permission-denied" || error?.code === "unauthenticated") {
+      // An invalid/revoked session must not retain private records or late edits.
+      lockCloudSession();
+    } else {
+      syncMsg = "Cannot access cloud data. Check your connection and permissions.";
       statusUpdate();
     }
-  }, () => {
-    if (!isCurrent(epoch, uid)) return;
-    syncMsg = "Cannot access cloud data. Check your connection and permissions.";
-    statusUpdate();
   });
 }
 document.addEventListener("focusout", () => {
   const epoch = profileEpoch;
   if (pending) setTimeout(() => {
     if (epoch === profileEpoch && pending && !dirty && !writing && !typing() && authPhase === "account") {
-      if (pending.ts != null && (cloudBase == null || pending.ts > cloudBase)) applySnapshot(pending);
+      if (pending.ts !== cloudBase) applySnapshot(pending);
       else pending = null;
     }
   }, 0);
@@ -141,11 +163,13 @@ async function pushNow() {
   if (!isCurrent(epoch, uid)) return false;
   const expected = cloudBase, ref = fb.F.doc(fb.db, "users", uid);
   // Capture the payload before awaiting anything; callbacks must not read S later.
-  const ts = Math.max(Date.now(), (expected ?? 0) + 1, S.ts || 0);
+  const now = Date.now();
+  const ts = Math.max(now, expected != null && expected < now + MAX_CLOCK_SKEW ? expected + 1 : 0);
   S.ts = ts;
   const json = JSON.stringify(S);
-  if (new TextEncoder().encode(json).length > 900000) {
-    syncMsg = "Cloud storage limit reached. Export a backup.";
+  try { parsePlan(json, CLOUD_MAX_BYTES); }
+  catch {
+    syncMsg = "The plan is invalid or too large. Export a backup before leaving.";
     statusUpdate();
     return false;
   }
@@ -162,7 +186,7 @@ async function pushNow() {
       cloudBase = ts;
       dirty = JSON.stringify(S) !== json;
       syncMsg = "";
-      if (pending?.ts != null && pending.ts <= ts) pending = null;
+      if (pending?.ts === expected || pending?.ts === ts) pending = null;
     } catch (e) {
       if (!isCurrent(epoch, uid)) return;
       syncMsg = e.message === "sync-conflict"
@@ -176,7 +200,7 @@ async function pushNow() {
   if (!isCurrent(epoch, uid)) return false;
   writing = null;
   if (dirty && !syncMsg && authPhase === "account") push();
-  else if (!dirty && pending && pending.ts != null && (cloudBase == null || pending.ts > cloudBase) && authPhase === "account" && !typing()) applySnapshot(pending);
+  else if (!dirty && pending && pending.ts !== cloudBase && authPhase === "account" && !typing()) applySnapshot(pending);
   statusUpdate();
   return !dirty;
 }
@@ -198,6 +222,7 @@ async function fbInit() {
   });
   fb = { Au, F, auth, db: F.initializeFirestore(app, { localCache: F.memoryLocalCache() }) };
   Au.onAuthStateChanged(auth, changeProfile, () => {
+    if (user) lockCloudSession();
     authErr = "Could not verify your sign-in. Reload to try again.";
     statusUpdate();
     render();
@@ -256,7 +281,7 @@ async function signOut(discard = false) {
   }
 }
 window.addEventListener("beforeunload", e => {
-  if (user && dirty) { e.preventDefault(); e.returnValue = ""; }
+  if ((user && dirty) || (authPhase === "guest" && guestUnsaved)) { e.preventDefault(); e.returnValue = ""; }
 });
 window.addEventListener("online", () => { if (user && dirty && !writing) void pushNow(); });
 function openGuest() {
@@ -272,6 +297,6 @@ function vProfile() {
   const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>${tr("Sign in with Google")}</button>`;
   const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>${tr("Retry sync")}</button>${ready && dirty && authPhase === 'account' ? ("<button class=\"chip\" data-a=\"ex\">"+tr("Export backup")+"</button>") + (syncMsg ? ("<button class=\"chip danger\" data-a=\"discardSignOut\">"+tr("Sign out without saving")+"</button>") : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" ? "disabled" : ""}>${LO}${tr("Sign out")}</button></div>` :
     `<h2>${tr("Connect your Google account")}</h2><p>${tr("Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.")}</p>${google}${!FB_CONFIG ? ("<p class=\"mu\">"+tr("Google sign-in is not configured yet. You can keep using Orbita locally.")+"</p>") : !fb && authErr ? ("<button class=\"chip\" data-a=\"guestLocal\">"+tr("Continue with local guest data")+"</button>") : ""}`;
-  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
+  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}${cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid) ? `<p>${tr("The original cloud record is intact. Download a copy before attempting recovery.")}</p><button class="chip" data-a="recoverCloud">${tr("Download original cloud data")}</button>` : ""}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
   ${languagePicker()}${dataAvailable() ? ("<section class=\"card\"><h2>"+tr("Data &amp; privacy")+"</h2><p>"+tr("Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.")+"</p><button class=\"chip\" data-a=\"v\" data-v=\"theme\">"+tr("Open Settings")+"</button></section>") : ""}</div>`;
 }

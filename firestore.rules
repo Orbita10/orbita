@@ -2,7 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function latestAllowed() {
+      return request.time.toMillis() + 300000;
     }
     function validSnapshot() {
       let data = request.resource.data;
@@ -10,14 +15,16 @@ service cloud.firestore {
           && data.keys().hasOnly(['json', 'ts'])
           && data.json is string
           && data.json.size() > 0 && data.json.size() <= 900000
-          && data.ts is int && data.ts >= 0;
+          && data.ts is int && data.ts >= 0 && data.ts <= latestAllowed();
     }
     match /users/{uid} {
       allow get: if owner(uid);
       allow create: if owner(uid) && validSnapshot();
+      // Monotonic revisions for normal writes; permit recovery from a previously
+      // stored impossible future timestamp, without widening access to other UIDs.
       allow update: if owner(uid) && validSnapshot()
-                    && request.resource.data.ts > resource.data.ts;
-      // Clients cannot list accounts, delete documents, or access subcollections.
+        && (request.resource.data.ts > resource.data.ts || resource.data.ts > latestAllowed());
+      // No list, deletion, nested data, or other collections for clients.
     }
   }
 }

@@ -293,3 +293,59 @@
 @media (pointer: coarse) and (max-width: 760px) {
   .slp .sy { min-width: calc(var(--w) * 32px); }
 }
+
+
+/* Entire year without horizontal scrolling: 53 weekly columns on desktop,
+   automatically wraps into two or four compact rows on smaller screens. */
+.slp.sleep-year .sleep-metrics {padding-bottom:8px}
+.slp.sleep-year .sleep-shape {
+  display:flex;justify-content:flex-end;gap:3px;margin:0 0 5px;
+}
+.sleep-shape button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:32px;padding:0 10px;border:1px solid var(--bd);
+  border-radius:7px;color:var(--mu);font-size:12px;white-space:nowrap;
+}
+.sleep-shape button i {display:block;width:10px;height:10px;border:1.5px solid currentColor}
+.sleep-shape button i.circle {border-radius:50%}
+.sleep-shape button i.square {border-radius:2px}
+.sleep-shape button[aria-pressed="true"] {background:var(--sf2);color:var(--tx);border-color:var(--mu)}
+.sleep-shape button[aria-pressed="true"] i {background:currentColor}
+.slp .sc.sleep-year-chart {
+  container-type:inline-size;overflow:visible;padding:3px 2px 4px;scrollbar-width:none;
+}
+.slp .sleep-year-chart::-webkit-scrollbar {display:none}
+.sleep-year-chart .sleep-year-grid {
+  display:grid;grid-auto-flow:row;grid-template-rows:none;
+  grid-template-columns:repeat(var(--w),minmax(0,1fr));gap:10px 2px;
+}
+.sleep-year-week {min-width:0;display:grid;grid-template-rows:18px repeat(7,auto);gap:2px}
+.sleep-year-month {position:relative;min-width:0;color:var(--mu);font-size:11px;line-height:16px}
+.sleep-year-month span {position:absolute;left:0;white-space:nowrap}
+.sleep-year-week > :is(.sd,i) {width:100%;aspect-ratio:1;max-height:24px;min-height:0}
+.sleep-year-chart .sd {border-radius:5px}
+.slp .sleep-year-chart .sd::after {
+  width:min(84%,19px);aspect-ratio:1;box-sizing:border-box;border-radius:50%;
+}
+.slp .sleep-year-chart[data-shape="square"] .sd::after {border-radius:3px}
+.slp .sleep-year-chart .sd:not(.f)::after {background:transparent;border:1px solid color-mix(in srgb,var(--mu) 60%,transparent)}
+.slp .sleep-year-chart .sd:disabled {opacity:.45}
+.slp .sleep-year-chart .sd.sel::after,.slp .sleep-year-chart .sd:focus-visible::after {
+  outline:1.5px solid var(--tx);outline-offset:1px;
+}
+.slp.sleep-year .sleep-key {padding-top:12px;margin-top:12px}
+@container (max-width:780px) {
+  .sleep-year-chart .sleep-year-grid {grid-template-columns:repeat(27,minmax(0,1fr))}
+  .sleep-year-week:nth-child(27n) .sleep-year-month span {left:auto;right:0}
+}
+@container (max-width:470px) {
+  .sleep-year-chart .sleep-year-grid {grid-template-columns:repeat(14,minmax(0,1fr));gap:11px 2px}
+  .sleep-year-month {font-size:11px}
+  .sleep-year-week:nth-child(14n) .sleep-year-month span {left:auto;right:0}
+}
+@media (pointer:coarse) {
+  .sleep-shape button {min-height:38px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sleep-shape button {transition:background-color 150ms,color 150ms,border-color 150ms}
+}

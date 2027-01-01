@@ -48,7 +48,11 @@ const { chromium } = require("playwright-core"),
     await check("S.water[day]===250 && S.sleep[day]===8 && S.mood[day]===3");
     await check("document.querySelector('.sleep-meter span').style.width==='100%'");
     await nav("sleep");
-    await check("document.querySelector('.sd').getBoundingClientRect().width>=24");
+    await check("document.querySelectorAll('.sleep-year-chart .sd').length>=365");
+    await check("document.querySelector('.sleep-year-chart').scrollWidth<=document.querySelector('.sleep-year-chart').clientWidth+1");
+    await c('[data-a=sleepShape][data-v=square]');
+    await check("document.querySelector('.sleep-year-chart').dataset.shape==='square'");
+    await c('[data-a=sleepShape][data-v=circle]');
     await nav("today");
     await act("wellness");
     await act("extra");

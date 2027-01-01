@@ -1,5 +1,8 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "Day marker style":["Форма отметок","Kun belgisi shakli"],
+ "Circles":["Круги","Doiralar"],
+ "Squares":["Квадраты","Kvadratlar"],
  "Full screen": ["Развернуть", "Kengaytirish"],
  "Exit full screen": ["Свернуть", "Yig‘ish"],
  "Full screen timeline": ["Полноэкранный режим расписания", "Jadvalning to‘liq ekran rejimi"],

@@ -828,8 +828,7 @@ document.addEventListener("input", (e) => {
     save();
   }
 });
-const SC = ["#ff897c", "#f2bf77", "#78c4bd", "#82aeff", "#bc9cf5"],
-  YEAR_SC = ["#eb2a28", "#226d50", "#30d969", "#65fbaa", "#efac31"],
+const SC = ["#eb2a28", "#226d50", "#30d969", "#65fbaa", "#efac31"],
   sq = (h) => (h < 6 ? 0 : h < 7 ? 1 : h < 8 ? 2 : h < 9 ? 3 : 4),
   nw = (n) => (n == 1 ? tr("night") : tr("nights"));
 let sel = TODAY,
@@ -839,7 +838,6 @@ let sel = TODAY,
   sMo = TODAY.slice(0, 7);
 let sleepShape = "circle";
 try { if (localStorage.getItem("orbit-sleep-shape") === "square") sleepShape = "square"; } catch {}
-const sleepColors = () => sm === "year" ? YEAR_SC : SC;
 const sleepBins = ["&lt; 6 h", "6–&lt;7 h", "7–&lt;8 h", "8–&lt;9 h", "9+ h"];
 const sleepAverage = hours =>
   hours.length ? fd(Math.round(hours.reduce((a, b) => a + b, 0) * 60 / hours.length)) : "—";
@@ -858,7 +856,7 @@ function nightButton(k, h, type, content = "") {
     data-a="sd" data-k="${k}" data-chart="${type.split(" ")[0]}"
     ${k > TODAY ? "disabled" : ""} tabindex="${selected || type === "week-night" ? 0 : -1}"
     aria-pressed="${selected}" aria-label="${nightLabel(k, h)}"
-    ${h != null ? 'style="--dot:' + sleepColors()[sq(h)] + '"' : ""}>${content}</button>`;
+    ${h != null ? 'style="--dot:' + SC[sq(h)] + '"' : ""}>${content}</button>`;
 }
 
 function sleepHistory(keys, SL, first) {
@@ -984,12 +982,12 @@ function vSleep() {
       <div id="nightTip" aria-hidden="true" hidden></div>
       <div class="sleep-key">${keys.includes(sel) ? selLine(SL) :
         `<div class="sline">${first > parse(TODAY) ? tr("Upcoming nights") : tr("Select a night to view or log sleep.")}</div>`}
-      <div class="lg" aria-label="${tr("Hours slept")}">${sleepBins.map((l,i) => `<span><i style="background:${sleepColors()[i]}"></i>${l.replaceAll(" h",tr(" h"))}</span>`).join("")}</div></div>
+      <div class="lg" aria-label="${tr("Hours slept")}">${sleepBins.map((l,i) => `<span><i style="background:${SC[i]}"></i>${l.replaceAll(" h",tr(" h"))}</span>`).join("")}</div></div>
     </section>
     <div class="sleep-tools">${sleepEditor(SL)}${sleepWeek(SL)}
       <section class="card sleep-dist"><h2>${tr("Distribution")}</h2><span>${title} · ${count} ${nw(count)}</span>
         ${dist.map((value,i) => `<div class="night-band"><span>${sleepBins[i].replaceAll(" h",tr(" h"))}</span>
-          <div class="meter"><u style="width:${count ? value / count * 100 : 0}%;background:${sleepColors()[i]}"></u></div><b>${value}</b></div>`).join("")}
+          <div class="meter"><u style="width:${count ? value / count * 100 : 0}%;background:${SC[i]}"></u></div><b>${value}</b></div>`).join("")}
       </section>
     </div>`;
 }
@@ -1694,7 +1692,7 @@ function selectNight(k) {
 }
 function selLine(SL) {
   const h = SL[sel];
-  return `<div class="sline" aria-live="polite"><i style="background:${h != null ? sleepColors()[sq(h)] : "transparent"}"></i>
+  return `<div class="sline" aria-live="polite"><i style="background:${h != null ? SC[sq(h)] : "transparent"}"></i>
     ${nightLabel(sel, h)}${h != null ? `<span>${QL[sq(h)]}</span>` : ""}</div>`;
 }
 function hmo() {

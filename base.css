@@ -12,6 +12,8 @@
 }
 html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
+  /* Keep the page width stable when a dialog locks the vertical scrollbar. */
+  scrollbar-gutter: stable;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -989,26 +991,6 @@ button,
     opacity: 0;
     transform: translateY(6px);
   }
-}
-.btool {
-  display: flex;
-  gap: 12px 20px;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  padding: 12px 16px;
-}
-.btool .lb {
-  font-size: 13px;
-  color: var(--mu);
-  margin-right: 8px;
-}
-.btool .g {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 .chip[aria-pressed="true"] {
   background: var(--ac);

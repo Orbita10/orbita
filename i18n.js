@@ -1,5 +1,16 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "Full screen": ["Развернуть", "Kengaytirish"],
+ "Exit full screen": ["Свернуть", "Yig‘ish"],
+ "Full screen timeline": ["Полноэкранный режим расписания", "Jadvalning to‘liq ekran rejimi"],
+ "Swipe sideways to see the entire week": ["Листайте вбок, чтобы увидеть всю неделю", "Butun haftani ko‘rish uchun yon tomonga suring"],
+ "Time blocks": ["Расписание", "Vaqt bloklari"],
+ "Plan your week hour by hour": ["Планируйте неделю по часам", "Haftangizni soatma-soat rejalashtiring"],
+ "planned": ["запланировано", "rejalashtirilgan"],
+ "Click a time to add a task. Drag to reschedule, or edit to change its time.": ["Нажмите на время, чтобы добавить задачу. Перетащите её или измените время в редакторе.", "Vazifa qo‘shish uchun vaqtni bosing. Vaqtini o‘zgartirish uchun suring yoki tahrirlang."],
+ "Task rescheduled": ["Задача перенесена", "Vazifa boshqa vaqtga ko‘chirildi"],
+ "Choose a valid date.": ["Выберите корректную дату.", "To‘g‘ri sanani tanlang."],
+
  "Privacy notice": ["Политика конфиденциальности", "Maxfiylik siyosati"],
  "Terms of use": ["Условия использования", "Foydalanish shartlari"],
  "Cookies and storage": ["Cookie и хранилища", "Cookie va xotira"],
@@ -452,10 +463,6 @@ const translations = {
  "New goal": [
   "Новая цель",
   "Yangi maqsad"
- ],
- "New tasks go to": [
-  "Категория новых задач",
-  "Yangi vazifalar toifasi"
  ],
  "Next": [
   "Далее",

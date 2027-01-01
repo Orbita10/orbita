@@ -25,9 +25,14 @@ try:
         ctx=browser.new_context()
         page=ctx.new_page()
         page.goto(f"http://127.0.0.1:{server.server_port}/")
-        page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
+        for _ in range(120):
+            if page.evaluate("!!navigator.serviceWorker.controller"):
+                break
+            page.wait_for_timeout(250)
+        else:
+            raise AssertionError("Service worker did not activate")
         keys=page.evaluate("caches.keys()")
-        assert len(keys)==1 and keys[0].endswith("v22"),keys
+        assert len(keys)==1 and keys[0].endswith("v28"),keys
         cache=page.evaluate("""async () => {
           const c=await caches.open((await caches.keys())[0]);
           return (await c.keys()).map(r=>r.url);
@@ -48,7 +53,7 @@ try:
         page.goto(f"http://127.0.0.1:{server.server_port}/account-deletion.html")
         assert page.locator("#title").is_visible()
         print("PASS: direct legal and support pages can be opened offline after installation.")
-        print("PASS: v22 caches only the 32 allowlisted local URLs, including validation code; offline reload preserves tasks.")
+        print("PASS: v28 caches only the 32 allowlisted local URLs, including validation code; offline reload preserves tasks.")
         browser.close()
 finally:
     server.shutdown()

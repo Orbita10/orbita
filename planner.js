@@ -19,6 +19,8 @@ function installStarter() {
 }
 const paths = {
   plus: "M5 12h14M12 5v14",
+  expand: "M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5",
+  contract: "M3 8h5V3M21 8h-5V3M16 21v-5h5M3 16h5v5",
   minus: "M5 12h14",
   search: "M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5",
@@ -66,7 +68,7 @@ function miniCalendar() {
 }
 function side() {
   const nav = ([v, l, i]) =>
-    `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}${l}</button>`;
+    `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}<span class="nav-label-text">${l}</span></button>`;
   if (!dataAvailable()) {
     $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
     return;
@@ -165,6 +167,21 @@ function initPlanet() {
   motion.addEventListener("change", finish, {once:true});
 }
 
+function rollingNumber(previous, current, up) {
+  const before=String(previous), next=String(current);
+  if (before===next || !motionAllowed()) return esc(next);
+  let i=before.search(/\d/), j=next.search(/\d/);
+  if (i<0 || j<0) return esc(next);
+  const old=before.slice(i).match(/^[\d.,]+/)?.[0] || "";
+  const number=next.slice(j).match(/^[\d.,]+/)?.[0] || "";
+  let output=esc(next.slice(0,j));
+  for (let k=0;k<number.length;k++) {
+    const digit=number[k], prior=old[k];
+    output += !/\d/.test(digit) || (digit===prior && old.length===number.length) ? esc(digit) :
+      `<i class="rolling-digit ${up?"roll-up":"roll-down"}" aria-hidden="true" data-old="${/^[0-9]$/.test(prior||"")?prior:""}"><em>${digit}</em></i>`;
+  }
+  return output+esc(next.slice(j+number.length));
+}
 function progress(tasks, habits) {
   const a = tasks.filter((t) => t.d).length,
     b = habits.filter((h) => S.hab[h.id + "|" + day]).length;
@@ -179,7 +196,7 @@ function progress(tasks, habits) {
  <svg viewBox="0 0 200 200" aria-hidden="true">
    <circle cx="100" cy="100" r="87"/>
    <circle class="fill" cx="100" cy="100" r="87" pathLength="100"/>
- </svg><strong>${p}%</strong><span>${p === 100 ? tr("Day complete") : tr("Daily progress")}</span></div>
+ </svg><strong aria-hidden="true">${rollingNumber(from+"%",p+"%",p>from)}</strong><span>${p === 100 ? tr("Day complete") : tr("Daily progress")}</span></div>
  <div class="metrics">${metric("today", a, tasks.length, "task")}${metric("habits", b, habits.length, "habit")}</div></section>`;
 }
 function taskLine(t) {
@@ -200,31 +217,16 @@ function taskList(tasks) {
       ? `<div class="group"><h3 class="period-${icon}">${ic(icon)}${title}</h3>${items.map(taskLine).join("")}</div>`
       : "";
   const filtered = filter != "all" || hideDone;
-  const content =
-    tv == "timeline"
-      ? tlH(sc)
-      : group(
-          tr("Morning"),
-          "rise",
-          sc.filter((t) => t.s < "12:00"),
-        ) +
-        group(
-          tr("Afternoon"),
-          "sun",
-          sc.filter((t) => t.s >= "12:00" && t.s < "17:00"),
-        ) +
-        group(
-          tr("Evening"),
-          "sleep",
-          sc.filter((t) => t.s >= "17:00"),
-        );
+  // Today is list-only; retain tlH and its editing controls for the future calendar.
+  const content = group(
+      tr("Morning"), "rise", sc.filter((t) => t.s < "12:00"),
+    ) + group(
+      tr("Afternoon"), "sun", sc.filter((t) => t.s >= "12:00" && t.s < "17:00"),
+    ) + group(
+      tr("Evening"), "sleep", sc.filter((t) => t.s >= "17:00"),
+    );
   const remaining = tasks.filter((t) => !t.d).length;
-  return `<section class="card tasks"><div class="pair"><h2>${tr("Day plan")}</h2><span class="remaining">${tasks.length ? remaining ? remaining + tr(" left") : tr("All done") : ""}</span><div class="switch">${[
-    ["list", tr("List")],
-    ["timeline", tr("Timeline")],
-  ]
-    .map(([v, l]) => `<button data-a="tv" data-v="${v}" aria-pressed="${tv == v}">${ic(v)}${l}</button>`)
-    .join("")}</div>
+  return `<section class="card tasks"><div class="pair"><h2>${tr("Day plan")}</h2><span class="remaining">${tasks.length ? remaining ? remaining + tr(" left") : tr("All done") : ""}</span>
  ${iconBtn("filter", tr("Filter tasks"), "tune", `aria-pressed="${filtered}"`)}</div>
  ${S.starter ? `<div class="starter">${tr("Starter plan")}<button data-do="keep">${tr("Keep")}</button><button data-do="remove">${tr("Clear examples")}</button></div>` : ""}
  ${filtered ? `<button class="chip reset" data-do="reset">${filter == "all" ? tr("All categories") : CATS[filter][0]}${hideDone ? tr(" · Incomplete") : ""} ${ic("close")}</button>` : ""}
@@ -258,9 +260,9 @@ function checkin() {
   return `<section class="wellness">
  <div class="mood-tile"><div class="pair"><h2>${tr("How are you feeling?")}</h2>${iconBtn("wellness", tr("Daily targets and history"), "tune")}</div>
  <div class="faces" role="group" aria-label="${tr("Mood")}">${moods.map((m, i) => `<button data-a="md" data-i="${i}" aria-pressed="${cur === i}">${face(i)}${m}</button>`).join("")}</div></div>
- <section class="hydration">
+ <section class="hydration${before !== ml ? " motion-water-changed" : ""}">
    <h2>${ic("drop")}${tr("Water")}</h2>
-   <div class="reading"><b>${fv(ml)}</b> / ${fv(goal)}</div>
+   <div class="reading"><b role="img" aria-label="${esc(fv(ml))}">${rollingNumber(fv(before),fv(ml),ml>before)}</b> / ${fv(goal)}</div>
    <div class="glasses" data-day="${day}" data-ml="${ml}">${Array.from({ length: 8 }, (_, i) => {
      const amount = Math.round(((i + 1) * goal) / 8),
        old = level(before, i),
@@ -270,7 +272,7 @@ function checkin() {
        <path class="liquid${old === fill ? "" : " changed"}" style="--from:${100 - old * 100}%;--to:${100 - fill * 100}%" d="M4 6h16l-2.3 19.5H6.3z"/></svg></button>`;
    }).join("")}</div>
    <div class="water-adjust">${iconBtn("less", tr("Remove 250 ml"), "minus", ml ? "" : "disabled")}<span>${tr("250 ml")}</span>${iconBtn("more", tr("Add 250 ml"), "plus")}</div>
-   <svg class="tide" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true" style="--level:${water}%">
+   <svg class="tide" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true" style="--level:${water}%;--wave-phase:-${(performance.now()/1000).toFixed(3)}s">
      <path d="M0 64 Q60 29 145 53 T300 24V105H0Z"/><path d="M0 58 Q70 85 158 51 T300 36V105H0Z"/>
      <path d="M0 74 Q50 97 165 62 T300 56V105H0Z"/>
    </svg>
@@ -343,3 +345,174 @@ function previewTasks(k) {
     ),
   );
 }
+
+// Expanded week is a temporary viewing mode, not a saved preference.
+let weekFocus = false, weekPageScroll = 0;
+function weekFocusContent() {
+  return ic(weekFocus ? "contract" : "expand") +
+    `<span>${tr(weekFocus ? "Exit full screen" : "Full screen")}</span>`;
+}
+function weekFocusButton() {
+  return `<button type="button" class="week-focus-toggle" data-do="weekFocus" aria-pressed="${weekFocus}" aria-label="${tr("Full screen timeline")}" title="${weekFocus ? tr("Exit full screen")+" (Esc)" : tr("Full screen")}" aria-controls="app">${weekFocusContent()}</button>`;
+}
+function setWeekFocus(enabled, restore=true) {
+  if (enabled && (!dataAvailable() || view!=="month" || mv!=="week")) return;
+  if (weekFocus===enabled) return;
+  const scroll=document.querySelector(".week-scroll");
+  const position=scroll ? {x:scroll.scrollLeft,y:scroll.scrollTop} : null;
+  if (enabled) weekPageScroll=window.scrollY;
+  weekFocus=enabled;
+  document.documentElement.classList.toggle("week-focus",enabled);
+  const button=document.querySelector(".week-focus-toggle");
+  if (button) {
+    button.innerHTML=weekFocusContent();
+    button.setAttribute("aria-pressed",String(enabled));
+    button.title=enabled ? tr("Exit full screen")+" (Esc)" : tr("Full screen");
+    if (restore) button.focus({preventScroll:true});
+  }
+  if (position) {scroll.scrollLeft=position.x;scroll.scrollTop=position.y;}
+  if (!enabled && restore) window.scrollTo(0,weekPageScroll);
+  if (!enabled) weekPageScroll=0;
+}
+document.addEventListener("keydown",e=>{
+  // Escape first belongs to task/search dialogs and native ongoing drags.
+  if(e.key!=="Escape" || !weekFocus || weekDrag || document.querySelector("dialog[open], .pt.dragging")) return;
+  e.preventDefault();
+  setWeekFocus(false);
+});
+// The weekly calendar uses one physical time scale across all seven columns.
+function weekLayout(tasks) {
+  const items = tasks.filter(t=>t.s && t.e && t.s<t.e)
+    .map(t=>({t,s:mn(t.s),e:mn(t.e),lane:0,lanes:1}))
+    .sort((a,b)=>a.s-b.s || b.e-a.e);
+  let group=[], end=-1;
+  const flush=()=>{
+    const occupied=[];
+    for (const x of group) {
+      let i=occupied.findIndex(e=>e<=x.s);
+      if(i===-1) i=occupied.length;
+      occupied[i]=Math.max(x.e,x.s+26);
+      x.lane=i;
+    }
+    for(const x of group) x.lanes=occupied.length;
+    group=[];
+  };
+  for(const x of items) {
+    if(group.length && x.s>=end) { flush(); end=-1; }
+    group.push(x);
+    end=Math.max(end,x.e,x.s+26);
+  }
+  if(group.length) flush();
+  return items;
+}
+function weekTimeline() {
+  const W=WS(), dates=Array.from({length:7},(_,i)=>shift(W,i));
+  const lists=dates.map(k=>{ensure(k);return S.tasks[k]||[];});
+  const timed=lists.flatMap(list=>list.filter(t=>t.s && t.e)),
+    total=lists.reduce((sum,list)=>sum+list.length,0),
+    done=lists.reduce((sum,list)=>sum+list.filter(t=>t.d).length,0),
+    duration=timed.reduce((sum,t)=>sum+mn(t.e)-mn(t.s),0);
+  const add=k=>`<div class="boardAdd"><input class="bin" maxlength="140" data-c="${k}" placeholder="${tr("Add task")}" aria-label="${tr("Add task to")} ${k}" autocomplete="off"><button data-do="boardAdd" data-c="${k}" aria-label="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`;
+  const heads=dates.map((k,i)=>`<div class="week-head ${k===TODAY?"now":""}"><button class="week-date" data-a="go" data-k="${k}" ${k===TODAY?'aria-current="date"':""} aria-label="${tr("Open")} ${k}"><span>${DOW[i].slice(0,3)}</span><b>${parse(k).getDate()}</b></button><small>${lists[i].filter(t=>t.s&&t.e).length ? fd(lists[i].reduce((sum,t)=>sum+(t.s&&t.e?mn(t.e)-mn(t.s):0),0)) : "—"}</small><button class="week-plus" data-do="weekNew" data-c="${k}" data-m="540" aria-label="${tr("Add task to")} ${k}" title="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`).join("");
+  const untimed=dates.map((k,i)=>`<section class="week-untimed dcol ${k===TODAY?"now":""}" data-c="${k}" aria-label="${tr("Anytime")} ${k}">${add(k)}<div class="dl">${lists[i].filter(t=>!t.s || !t.e).map(t=>boardTask(t,k,shift(k,-1),shift(k,1))).join("")}</div></section>`).join("");
+  const labels=Array.from({length:24},(_,h)=>`<div>${hm(h*60)}</div>`).join("");
+  const lanes=dates.map((k,i)=>{
+    const slots=Array.from({length:24},(_,h)=>`<button type="button" class="week-slot" tabindex="-1" data-do="weekNew" data-c="${k}" data-m="${h*60}" aria-label="${tr("Add task at")} ${k}, ${hm(h*60)}"><span aria-hidden="true">+${hm(h*60)}</span></button>`).join("");
+    const blocks=weekLayout(lists[i]).map(x=>{
+      const t=x.t, short=x.e-x.s<44 || (x.lanes>1 && x.e-x.s<60), key=`data-c="${k}" data-i="${t.id}"`, title=esc(t.t);
+      return `<article class="week-block k${t.c} ${t.d?"dn":""} ${short?"compact":""}" draggable="true" ${key} style="top:${x.s/14.4}%;height:${(x.e-x.s)/14.4}%;left:calc(${100*x.lane/x.lanes}% + 3px);width:calc(${100/x.lanes}% - 6px)"><button class="ck" data-a="bt" ${key} aria-pressed="${!!t.d}" aria-label="${tr("Toggle")} ${title}">${t.d?CK:""}</button><button class="week-block-edit" type="button" data-do="weekEdit" data-c="${k}" data-id="${t.id}" title="${title} · ${t.s}–${t.e}" aria-label="${tr("Edit task")}: ${title}, ${k}, ${t.s}–${t.e}"><strong>${title}</strong><small>${x.lanes>1?t.s:t.s+"–"+t.e}</small></button></article>`;
+    }).join("");
+    const marker=k===TODAY?`<div class="week-now" aria-hidden="true" style="top:${nowM()/14.4}%"><span>${hm(nowM())}</span></div>`:"";
+    return `<div class="week-lane ${k===TODAY?"now":""}" data-week-date="${k}">${slots}${blocks}${marker}<div class="week-drop-preview" hidden></div></div>`;
+  }).join("");
+  const backlog = S.inbox?.length ? `<section class="dcol backlog" data-c="inbox"><h2>${tr("Backlog (")}${S.inbox.length})</h2>${add("inbox")}<div class="dl">${S.inbox.map(t=>boardTask(t,"inbox",null,W)).join("")}</div></section>` : "";
+  return `<section class="week-card card">
+    <div class="week-summary"><div><h2>${tr("Time blocks")}</h2><p>${tr("Plan your week hour by hour")}</p></div><div class="week-count"><span><b>${fd(duration)}</b> ${tr("planned")}</span><span><b>${done}/${total}</b> ${tr("done")}</span></div><span class="week-scroll-hint">${tr("Swipe sideways to see the entire week")} ↔</span></div>
+    <div class="week-scroll" data-week="${W}" role="region" aria-label="${tr("Weekly planner")}" tabindex="0">
+      <div class="week-grid"><div class="week-corner" aria-hidden="true">${ic("clock")}</div>${heads}
+      <div class="week-axis week-any">${tr("Anytime")}</div>${untimed}
+      <div class="week-axis week-hours" aria-hidden="true">${labels}</div>${lanes}</div>
+    </div>
+    <div class="week-footer"><div class="week-legend">${CATS.map(([label],i)=>`<span class="k${i}"><i class="kd"></i>${label}</span>`).join("")}</div><span>${tr("Click a time to add a task. Drag to reschedule, or edit to change its time.")}</span></div>
+  </section>${backlog}`;
+}
+function initWeekTimeline(position) {
+  const scroll=document.querySelector(".week-scroll");
+  if(!scroll) return;
+  const same=position?.week===scroll.dataset.week;
+  if(same) {scroll.scrollLeft=position.x;scroll.scrollTop=position.y;return;}
+  const lane=scroll.querySelector(".week-lane");
+  const head=scroll.querySelector(".week-head");
+  if(!lane||!head) return;
+  const entries=[...scroll.querySelectorAll(".week-block")];
+  const earliest=entries.reduce((n,x)=>Math.min(n,parseFloat(x.style.top)*14.4),420);
+  scroll.scrollTop=Math.max(0,Math.round(lane.clientHeight*(earliest-60)/1440));
+  const today=scroll.querySelector(".week-lane.now");
+  if(today && scroll.scrollWidth>scroll.clientWidth) scroll.scrollLeft=Math.max(0,today.offsetLeft-scroll.clientWidth/2+today.clientWidth/2);
+}
+let weekDrag=null;
+function clearWeekDrag() {
+  weekDrag=null;
+  document.querySelectorAll(".week-block.week-dragging").forEach(el=>el.classList.remove("week-dragging"));
+  document.querySelectorAll(".week-drop-preview").forEach(el=>el.hidden=true);
+}
+function weekDropTime(e,lane,duration,offset) {
+  const box=lane.getBoundingClientRect(), raw=(e.clientY-box.top)/box.height*1440-offset;
+  return Math.max(0,Math.min(Math.floor((1439-duration)/15)*15,Math.round(raw/15)*15));
+}
+document.addEventListener("dragstart",e=>{
+  const block=e.target.closest?.(".week-block");
+  if(!block||!dataAvailable()) return;
+  const {c,i}=block.dataset,t=S.tasks[c]?.find(t=>t.id==i);
+  if(!t?.s||!t.e) return;
+  const lane=block.closest(".week-lane"),box=lane.getBoundingClientRect();
+  weekDrag={c,i,epoch:profileEpoch,offset:Math.max(0,Math.min(mn(t.e)-mn(t.s),(e.clientY-box.top)/box.height*1440-mn(t.s)))};
+  e.dataTransfer.effectAllowed="move";
+  e.dataTransfer.setData("text/plain","Orbita weekly task");
+  block.classList.add("week-dragging");
+});
+document.addEventListener("dragend",clearWeekDrag);
+function activeWeekDrag(){
+  if(!dataAvailable()) return null;
+  if(weekDrag?.epoch===profileEpoch) return weekDrag;
+  const board=document.querySelector(".pt.dragging");
+  return board ? {c:board.dataset.c,i:board.dataset.i,offset:0,epoch:profileEpoch} : null;
+}
+function weekDragTarget(e){
+  const lane=e.target.closest?.(".week-lane"), source=activeWeekDrag();
+  if(!lane||!source||!validDate(lane.dataset.weekDate)) return null;
+  const t=(source.c==="inbox"?S.inbox:S.tasks[source.c])?.find(t=>t.id==source.i);
+  if(!t) return null;
+  const duration=t.s&&t.e?mn(t.e)-mn(t.s):60;
+  if(!Number.isFinite(duration)||duration<=0||duration>1439) return null;
+  const start=weekDropTime(e,lane,duration,source.offset);
+  return {lane,source,t,start,duration};
+}
+document.addEventListener("dragover",e=>{
+  const target=weekDragTarget(e);
+  for(const preview of document.querySelectorAll(".week-drop-preview")) preview.hidden=preview.parentElement!==target?.lane;
+  if(!target) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect="move";
+  const {lane,start,duration}=target,preview=lane.querySelector(".week-drop-preview");
+  preview.style.top=start/14.4+"%";
+  preview.style.height=duration/14.4+"%";
+  preview.textContent=hm(start)+"–"+hm(start+duration);
+});
+document.addEventListener("dragleave",e=>{
+  const lane=e.target.closest?.(".week-lane");
+  if(lane&&!(e.relatedTarget instanceof Node && lane.contains(e.relatedTarget))) lane.querySelector(".week-drop-preview").hidden=true;
+});
+document.addEventListener("drop",e=>{
+  const target=weekDragTarget(e);
+  if(!target) return;
+  e.preventDefault();
+  const {lane,source,t,start,duration}=target,to=lane.dataset.weekDate;
+  const s=hm(start),end=hm(start+duration);
+  clearWeekDrag();clearBoardDrag();
+  if(source.c===to && t.s===s && t.e===end) return;
+  const snap=JSON.stringify(S);
+  if(source.c!==to) bmove(source.c,source.i,to);
+  t.s=s;t.e=end;delete t.sample;
+  save();render();toast(tr("Task rescheduled"),snap);
+});

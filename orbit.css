@@ -1127,8 +1127,7 @@ select,
 :root[data-theme] .add input {
   color-scheme: inherit;
 }
-.add input[type="date"],
-.btool select {
+.add input[type="date"] {
   width: auto;
 }
 dialog .fields {
@@ -1275,7 +1274,8 @@ body:has(dialog[open]) {
   }
   .side {
     position: fixed;
-    inset: auto 0 0 0;
+    inset: auto auto 0 0;
+    width: var(--shell-width, 100%);
     z-index: 30;
     flex-direction: row;
     height: auto;
@@ -1916,3 +1916,11 @@ body:has(dialog[open]) #toast {
 
 /* Language selection */
 [data-language][aria-pressed="true"] { border-color: var(--ac); color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); }
+
+/* The long translated labels must stay inside each narrow navigation button. */
+@media (max-width: 1000px) {
+  .side .nv > :is(.nav-label-text,.profile-mobile-label) {
+    min-width: 0; max-width: 100%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  }
+}

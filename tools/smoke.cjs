@@ -1,7 +1,7 @@
 const { chromium } = require("playwright-core"),
   assert = require("assert").strict;
 (async () => {
-  const browser = await chromium.launch({ channel: "msedge" });
+  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM, args: ["--no-sandbox","--disable-dev-shm-usage","--no-proxy-server"] } : { channel: "msedge" });
   const ctx = await browser.newContext({
     viewport: { width: 1320, height: 900 },
   });
@@ -76,9 +76,8 @@ const { chromium } = require("playwright-core"),
     await save();
     await check("document.querySelectorAll('.task').length===1");
     await act("reset");
-    await c("[data-a=tv][data-v=timeline]");
-    await shot("timeline");
-    await c("[data-a=tv][data-v=list]");
+    assert.equal(await p.locator('[data-a=tv], .tlw').count(), 0);
+    await check("typeof tlH === 'function'");
     await act("options");
     await act("copy");
     await check("S.tasks[day].length===7");
@@ -106,6 +105,8 @@ const { chromium } = require("playwright-core"),
     await aa("gt");
     await nav("month");
     await c("[data-a=mvv][data-v=week]");
+    assert.equal(await p.locator(".week-lane").count(), 7);
+    assert.equal(await p.locator(".week-slot").count(), 168);
     await p.locator(".bin").first().fill("Monday");
     await p.locator(".bin").first().press("Enter");
     assert.equal(await p.locator("[data-a=mvv]").count(), 2);
@@ -164,7 +165,7 @@ const { chromium } = require("playwright-core"),
                 .filter(
                   (x) =>
                     x.getBoundingClientRect().right > innerWidth + 1 &&
-                    !x.closest(".sc,.board"),
+                    !x.closest(".sc,.board,.week-scroll"),
                 )
                 .slice(0, 5)
                 .map((x) => [x.className, x.tagName]),

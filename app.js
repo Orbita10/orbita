@@ -184,7 +184,6 @@ let mv = (() => {
   pmv = 0,
   swp = false,
   ws = null,
-  bcat = 0,
   hr = "30",
   hsel = null;
 const MVI = { cal: 0, week: 1 },
@@ -212,8 +211,12 @@ function mTitle() {
   if (mv == "cal") return MON[m - 1] + " " + y;
   const a = parse(WS()),
     b = parse(shift(WS(), 6)),
-    f = (d) => MON[d.getMonth()].slice(0, 3) + " " + d.getDate();
-  return f(a) + " – " + f(b) + ", " + b.getFullYear();
+    f = (d) => {
+      const month = MON[d.getMonth()].slice(0, 3);
+      return orbitLanguage === "en" ? month + " " + d.getDate() : d.getDate() + " " + month;
+    },
+    year = (d) => (orbitLanguage === "en" ? ", " : " ") + d.getFullYear();
+  return f(a) + (a.getFullYear() !== b.getFullYear() ? year(a) : "") + " – " + f(b) + year(b);
 }
 function boardTask(t, k, prev, next) {
   const a = `data-c="${k}" data-i="${t.id}"`;
@@ -221,46 +224,17 @@ function boardTask(t, k, prev, next) {
     ? `<button data-a="bm" ${a} data-to="${date}" aria-label="${label}" title="${tr("Move to")} ${date}">${arrow}</button>` : "";
   return `<div class="pt k${t.c} ${t.d ? "dn" : ""}" draggable="true" ${a}>
     <button class="ck" data-a="bt" ${a} aria-label="${tr("Complete")} ${esc(t.t)}" aria-pressed="${!!t.d}">${t.d ? CK : ""}</button>
-    <span class="pn">${esc(t.t)}</span>
+    ${validDate(k) ? `<button type="button" class="pn week-untimed-edit" data-do="weekEdit" data-c="${k}" data-id="${t.id}">${esc(t.t)}</button>` : `<span class="pn">${esc(t.t)}</span>`}
     <small><i class="kd"></i>${CATS[t.c][0]}${t.s ? `<time>${t.s}</time>` : ""}</small>
     <span class="pm">${move(prev,tr("Move earlier"),CL)}${move(next,tr("Move later"),CR)}
     <button data-a="bx" ${a} aria-label="${tr("Delete")} ${esc(t.t)}" title="${tr("Delete")}">${XI}</button></span>
   </div>`;
 }
-function mBoard() {
-  const W = WS();
-  let tot = 0, dn = 0, busy = null;
-  const add = k => `<div class="boardAdd"><input class="bin" maxlength="140" data-c="${k}" placeholder="${tr("Add task")}" aria-label="${tr("Add task to")} ${k}" autocomplete="off">
-    <button data-do="boardAdd" data-c="${k}" aria-label="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`;
-  const columns = DOW.map((name, i) => {
-    const k = shift(W, i);
-    ensure(k);
-    const list = S.tasks[k] || [],
-      x = list.filter(t => t.d).length;
-    tot += list.length;
-    dn += x;
-    if (list.length && (!busy || list.length > busy.count)) busy = {name, count: list.length};
-    return `<section class="dcol ${k === TODAY ? "now" : ""}" data-c="${k}">
-      <button class="dh" data-a="go" data-k="${k}" ${k === TODAY ? 'aria-current="date"' : ""} aria-label="${tr("Open")} ${k}, ${x} ${tr("of")} ${list.length} ${tr("done")}">
-        <span>${name}</span><b>${parse(k).getDate()}</b>${list.length ? `<small>${x}/${list.length}</small>` : ""}
-      </button>
-      ${add(k)}
-      <div class="dl">${list.map(t => boardTask(t, k, shift(k, -1), shift(k, 1))).join("")}</div>
-    </section>`;
-  }).join("");
-  // Legacy unscheduled tasks stay available without displacing a weekday.
-  const backlog = S.inbox?.length ? `<section class="dcol backlog" data-c="inbox">
-    <h2>${tr("Backlog (")}${S.inbox.length})</h2>${add("inbox")}
-    <div class="dl">${S.inbox.map(t => boardTask(t,"inbox",null,W)).join("")}</div></section>` : "";
-  return `<div class="btool"><div class="lb"><b>${dn} ${tr("of")} ${tot} ${tr("done")}</b>${busy ? `<span>${tr("Busiest day ·")} ${busy.name}</span>` : ""}</div>
-    <label>${tr("New tasks go to")} <select id="bcat" aria-label="${tr("Category")}">${CATS.map((c, i) => `<option value="${i}" ${bcat == i ? "selected" : ""}>${c[0]}</option>`).join("")}</select></label></div>
-    ${backlog}<div class="board w7" role="region" aria-label="${tr("Weekly planner")}" tabindex="0">${columns}</div>`;
-}
+function mBoard() { return weekTimeline(); }
 function addBoardTask(input) {
   const title = input.value.trim(), k = input.dataset.c;
   if (!title) return input.focus();
-  bcat = +$("bcat").value;
-  bl(k).push({ id: S.id++, t: title, c: bcat, d: false });
+  bl(k).push({ id: S.id++, t: title, c: 0, d: false });
   input.value = "";
   save();
   render();
@@ -272,7 +246,7 @@ function vMonth() {
     ip = pmv;
   swp = false;
   pmv = MVI[mv];
-  return `<div class="hd"><div><h1>${mTitle()}</h1></div><div class="ctl"><div class="seg3" style="--i:${MVI[mv]};--from:${ip}" role="tablist" aria-label="${tr("Planner view")}">${[
+  return `<div class="hd ${mv==="week"?"week-planner-head":""}"><div><h1>${mTitle()}</h1></div><div class="ctl"><div class="seg3" style="--i:${MVI[mv]};--from:${ip}" role="tablist" aria-label="${tr("Planner view")}">${[
     ["cal", tr("Calendar")],
     ["week", tr("Week")],
   ]
@@ -282,7 +256,7 @@ function vMonth() {
     )
     .join(
       "",
-    )}</div><div class="nav">${mv == "cal" ? `<button data-a="mp" aria-label="${tr("Previous month")}">${CL}</button><button data-a="mn" aria-label="${tr("Next month")}">${CR}</button>` : `<button data-a="wp" aria-label="${tr("Previous")}">${CL}</button><button data-a="wt">${tr("This week")}</button><button data-a="wn" aria-label="${tr("Next")}">${CR}</button>`}</div></div></div><div class="mvw ${sw ? "swap" : ""}">${body}</div>`;
+    )}</div><div class="nav">${mv == "cal" ? `<button data-a="mp" aria-label="${tr("Previous month")}">${CL}</button><button data-a="mn" aria-label="${tr("Next month")}">${CR}</button>` : `<button data-a="wp" aria-label="${tr("Previous")}">${CL}</button><button data-a="wt">${tr("This week")}</button><button data-a="wn" aria-label="${tr("Next")}">${CR}</button>`}</div></div>${mv==="week"?weekFocusButton():""}</div><div class="mvw ${sw ? "swap" : ""}">${body}</div>`;
 }
 function vHabits() {
   const o = hmo();
@@ -306,7 +280,129 @@ function vHabits() {
   <section class="card hl"><div class="pair"><h2>${tr("Monthly tracker")}</h2><span class="mu">${MON[o.m - 1]} ${o.y}</span></div>${rows}</section>`;
 }
 let lv = "";
+let appearanceMotion, appearanceRevealUnavailable = false;
+function motionAllowed() {
+  return !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function stopAppearanceMotion() {
+  // Finish any queued update once before starting another. No click is lost.
+  const motion = appearanceMotion;
+  if (!motion) return;
+  try { motion.transition?.skipTransition(); } catch {}
+  try { motion.apply(); } finally { motion.cleanup(); }
+}
+function changeAppearance(button, update) {
+  // Take the origin before a pending update can replace the pressed element.
+  const box = button?.isConnected && button.getBoundingClientRect();
+  const root = document.documentElement;
+  const interrupted = !!appearanceMotion;
+  stopAppearanceMotion();
+  // A new click interrupts the running reveal, and takes effect immediately.
+  // No queue of captured frames, no lost or delayed final preference.
+  if (interrupted || !motionAllowed() || !box || appearanceRevealUnavailable || typeof document.startViewTransition !== "function") {
+    // Apply the final colors as a single style update on non-reveal paths.
+    root.classList.add("theme-reveal");
+    try { update(); void root.offsetWidth; }
+    finally { root.classList.remove("theme-reveal"); }
+    return;
+  }
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y))) + 2;
+  root.style.setProperty("--wipe-x", x+"px");
+  root.style.setProperty("--wipe-y", y+"px");
+  root.style.setProperty("--wipe-r", radius+"px");
+  root.classList.add("theme-reveal");
+  const previousTheme = root.dataset.theme;
+  let applied = false;
+  const motion = appearanceMotion = {
+    apply() {
+      if (applied) return;
+      applied = true;
+      update();
+      // On the return to dark, shrink the old light snapshot into the control.
+      root.classList.toggle("theme-reveal-in", previousTheme === "light" && root.dataset.theme === "dark");
+      // Finish synchronous style calculations while color interpolation is disabled.
+      void root.offsetWidth;
+    },
+    cleanup() {
+      clearTimeout(motion.startTimer);
+      clearTimeout(motion.finishTimer);
+      if (appearanceMotion !== motion) return;
+      appearanceMotion = null;
+      root.classList.remove("theme-reveal", "theme-reveal-in");
+      for (const key of ["--wipe-x","--wipe-y","--wipe-r"]) root.style.removeProperty(key);
+    }
+  };
+  try {
+    motion.transition = document.startViewTransition(() => motion.apply());
+    // The browser's rendering pipeline may decline a snapshot (hidden tab, resize,
+    // unsupported renderer). Its promise must never gate a setting change.
+    const fallback = () => {
+      if (appearanceMotion !== motion) return;
+      // Do not ask a declined or stalled renderer to capture on every click.
+      appearanceRevealUnavailable = true;
+      stopAppearanceMotion();
+    };
+    motion.startTimer = setTimeout(fallback, 170);
+    motion.transition.ready.then(() => {
+      clearTimeout(motion.startTimer);
+      if (appearanceMotion === motion) motion.finishTimer = setTimeout(fallback, 650);
+    }, fallback);
+    motion.transition.finished.then(motion.cleanup, fallback);
+  } catch {
+    appearanceRevealUnavailable = true;
+    stopAppearanceMotion();
+  }
+}
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => {
+  if (!motionAllowed()) stopAppearanceMotion();
+});
+document.addEventListener?.("visibilitychange", () => {
+  if (document.hidden) stopAppearanceMotion();
+});
+// Only the same day/board and same profile may animate between renders.
+let renderedMotionContext = "";
+function listMotionNodes() {
+  const result = new Map();
+  for (const row of document.querySelectorAll(".agenda .task, .mvw .pt, .week-block")) {
+    const id = row.dataset.i || row.querySelector("[data-a=tg]")?.dataset.i;
+    if (id) result.set("task:"+id, row);
+  }
+  for (const el of document.querySelectorAll(".agenda .group h3, .agenda .routines, .agenda .wdg, .agenda #quick")) {
+    result.set("section:"+el.className+":"+el.id, el);
+  }
+  return result;
+}
+function listMotionBefore(context) {
+  if (!motionAllowed() || renderedMotionContext !== context) return null;
+  const nodes = listMotionNodes();
+  if (!nodes.size || nodes.size > 120) return null;
+  return new Map([...nodes].map(([key,el])=>[key,el.getBoundingClientRect()]));
+}
+function listMotionAfter(before) {
+  if (!before || !motionAllowed()) return;
+  const nodes = listMotionNodes();
+  if (nodes.size > 120) return;
+  // Measure all new positions before starting any transform.
+  const moved = [...nodes].map(([key,el])=>[key,el,el.getBoundingClientRect()]);
+  const changed = nodes.size !== before.size || [...nodes.keys()].some(key=>!before.has(key));
+  for (const [key,el,box] of moved) {
+    if (!el.animate || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) continue;
+    const old = before.get(key);
+    if (old) {
+      const dx=old.x-box.x, dy=old.y-box.y;
+      if (Math.abs(dx)+Math.abs(dy) > 1 && Math.abs(dx)<innerWidth && Math.abs(dy)<innerHeight)
+        el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:230,easing:"cubic-bezier(.2,.72,.24,1)"});
+    } else if (changed && key.startsWith("task:")) {
+      el.animate([{opacity:0,transform:"translateY(-5px)"},{opacity:1,transform:"none"}],{duration:190,easing:"ease-out"});
+    }
+  }
+}
 function resetProfileUI() {
+  stopAppearanceMotion();
+  renderedMotionContext = "";
+  clearWeekDrag();
+  setWeekFocus(false,false);
   const dialog = $("modal");
   if (dialog.open) dialog.close();
   dialog.replaceChildren();
@@ -327,7 +423,6 @@ function resetProfileUI() {
   sy = +TODAY.slice(0,4);
   sMo = ym;
   sm = "year";
-  bcat = 0;
   hr = "30";
   wed = sed = false;
   swp = false;
@@ -335,12 +430,18 @@ function resetProfileUI() {
 }
 function render() {
   if (!dataAvailable()) view = "profile";
+  if (weekFocus && (view!=="month" || mv!=="week")) setWeekFocus(false,false);
+  const motionContext = profileEpoch+":"+view+":"+(view==="today" ? day : view==="month" && mv==="week" ? "week:"+WS() : "");
+  const listBefore = listMotionBefore(motionContext);
+  renderedMotionContext = motionContext;
   const quickDraft = $("quickTitle")?.dataset.k === day ? $("quickTitle").value : "",
     previous = document.activeElement?.dataset;
   const activeKey = previous?.a ?? previous?.do;
   const boardDrafts = Array.from(document.querySelectorAll(".bin"), el => [el.dataset.c, el.value]);
   const board = document.querySelector(".board"),
     scrollBoard = board?.scrollLeft;
+  const weekScroll = document.querySelector(".week-scroll");
+  const weekPosition = weekScroll ? {week:weekScroll.dataset.week,x:weekScroll.scrollLeft,y:weekScroll.scrollTop} : null;
   side();
   const A = $("app"),
     tw0 = document.querySelector(".tlw"),
@@ -348,7 +449,8 @@ function render() {
     o = document.querySelector(".sc"),
     x = o ? o.scrollLeft : 0,
     key = view + sy + sm,
-    fresh = lv != key;
+    fresh = lv != key,
+    viewChanged = A.dataset.v && A.dataset.v !== view && A.firstElementChild;
   lv = key;
   A.dataset.v = view;
   A.innerHTML =
@@ -369,8 +471,14 @@ function render() {
                 ? vGoals()
                 : vHabits()) +
     "</div>";
+  // Animate a new page, not the full DOM replacement on every edit.
+  if (viewChanged) {
+    A.firstElementChild.classList.add("motion-enter");
+    document.querySelector(".side .nv.on")?.classList.add("motion-nav");
+  }
   if (view === "today") initPlanet();
   if (view === "goals") initGoalCalendar();
+  if (view === "month" && mv === "week") initWeekTimeline(weekPosition);
   if (view === "insights") initInsightTrend();
   if ($("quickTitle") && quickDraft && $("quickTitle").dataset.k === day)
     $("quickTitle").value = quickDraft;
@@ -393,6 +501,7 @@ function render() {
     tlk = k;
   }
   if (view === "sleep") initSleepMap(x, fresh);
+  listMotionAfter(listBefore);
   statusUpdate();
 }
 function shift(k, v) {
@@ -650,8 +759,8 @@ document.addEventListener("click", (e) => {
     day = D.k;
     view = "today";
   } else if (a == "tm") {
-    setT(D.t);
-    applyTheme();
+    changeAppearance(b, () => { setT(D.t); applyTheme(); render(); });
+    return;
   } else return;
   if (
     ![
@@ -689,15 +798,10 @@ document.addEventListener("click", (e) => {
     window.scrollTo(0, 0);
   }
   render();
-  if (a == "tg" || a == "md" || a == "hb") {
-    const p = document.querySelector(
-      '[data-a="' +
-        a +
-        '"]' +
-        (D.i ? '[data-i="' + D.i + '"]' : "") +
-        (D.h ? '[data-h="' + D.h + '"]' : "") +
-        (D.k ? '[data-k="' + D.k + '"]' : ""),
-    );
+  // Reuse the existing feedback class; match the actual control, not its neighbours.
+  if (["tg", "bt", "md", "hb", "hdt", "sd", "gt", "tv", "sq"].includes(a)) {
+    const p = Array.from(document.querySelectorAll("#app [data-a]"))
+      .find(el => Object.keys(D).every(k => el.dataset[k] === D[k]));
     if (p) p.classList.add("pop");
   }
   if (a == "pr") {
@@ -1429,7 +1533,6 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (!dataAvailable()) return;
-  if (e.target.id === "bcat") bcat = +e.target.value;
   if (e.target.classList && e.target.classList.contains("gr")) {
     const id = e.target.dataset.g;
     render();
@@ -1640,6 +1743,9 @@ function hsumH() {
 function hUpd(id, b) {
   const on = b.classList.toggle("on");
   b.setAttribute("aria-pressed", on);
+  if (b.animate && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    b.animate([{transform:"scale(.87)"},{transform:"scale(1.05)", offset:.64},{transform:"none"}],
+      {duration:230,easing:"cubic-bezier(.2,.7,.25,1)"});
   b.title = b.getAttribute("aria-label") + (on ? tr(" · Done") : tr(" · Not done"));
   b.closest(".hrow").querySelector(".hm").innerHTML = hmH(S.habits.find((x) => x.id == id));
   hsel = +id;
@@ -1659,7 +1765,12 @@ function toast(msg, snap) {
   t._s = snap || null;
   t._after = JSON.stringify(S);
   queueMicrotask(() => (t._after = JSON.stringify(S)));
+  const replacing = t.classList.contains("show");
   t.className = "show";
+  if (replacing && motionAllowed() && t.animate) {
+    t.getAnimations?.().forEach(animation => animation.cancel());
+    t.animate([{opacity:.55,transform:"translate(-50%, 5px)"},{opacity:1,transform:"translate(-50%, 0)"}],{duration:180,easing:"ease-out"});
+  }
   clearTimeout(toastT);
   toastT = setTimeout(() => (t.className = ""), 5000);
 }
@@ -1668,6 +1779,11 @@ function clockText() {
 }
 function tick() {
   const t = iso(new Date());
+  const marker = document.querySelector(".week-now");
+  if (marker && t === TODAY) {
+    marker.style.top = nowM() / 1440 * 100 + "%";
+    marker.querySelector("span").textContent = hm(nowM());
+  }
   if (t == TODAY) {
     if (
       view == "today" &&

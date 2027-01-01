@@ -26,17 +26,18 @@ function stopRepeat(rid, k) {
     if (date > k) S.tasks[date] = list.filter((x) => x.rid !== rid || x.d);
   }
 }
-function openEd(id, start, draftInput) {
-  const t = id != null ? bget(day, id) : null,
+function openEd(id, start, draftInput, from = day) {
+  if (!validDate(from)) return;
+  const t = id != null ? bget(from, id) : null,
     rec = t?.rid && S.rec?.find((r) => r.id === t.rid);
   const a = t?.s || (start != null ? hm(start) : ""),
     b = t?.e || (start != null ? hm(Math.min(start + 60, 1439)) : "");
-  let c = t?.c ?? (filter == "all" ? 0 : +filter);
+  let c = t?.c ?? (view === "month" && mv === "week" ? 0 : filter == "all" ? 0 : +filter);
   form(
     t ? tr("Edit task") : tr("Add task"),
     `<label>${tr("Task name")}<input id="et" autocomplete="off" maxlength="140" required placeholder="${tr("What needs doing?")}" value="${esc(t?.t ?? draftInput?.value ?? "")}"></label>
  <div class="ecat">${CATS.map(([name], i) => `<button class="chip" type="button" data-cat="${i}" aria-pressed="${i === c}"><i class="kd k${i}"></i>${name}</button>`).join("")}</div>
- <div class="fields"><label>${tr("Date")}${dateBox()}</label>${rec ? ("<label class=\"check\"><input type=\"checkbox\" id=\"future\">"+tr("Apply to future repeats")+"</label>") : `<label>${tr("Repeat")}<select id="repeat"><option value="">${tr("Never")}</option><option value="d">${tr("Daily")}</option><option value="w">${tr("Weekdays")}</option><option value="wk">${tr("Weekly")}</option></select></label>`}</div>
+ <div class="fields"><label>${tr("Date")}${dateBox(from)}</label>${rec ? ("<label class=\"check\"><input type=\"checkbox\" id=\"future\">"+tr("Apply to future repeats")+"</label>") : `<label>${tr("Repeat")}<select id="repeat"><option value="">${tr("Never")}</option><option value="d">${tr("Daily")}</option><option value="w">${tr("Weekdays")}</option><option value="wk">${tr("Weekly")}</option></select></label>`}</div>
  <div class="fields"><label>${tr("Start time")}<input type="time" id="es" value="${a}"></label><label>${tr("End time")}<input type="time" id="ee" value="${b}"></label></div>
  ${button(tr("Remove time"), "untimed", "link")}`,
     t ? tr("Save changes") : tr("Add task"),
@@ -46,16 +47,17 @@ function openEd(id, start, draftInput) {
         s = $("es").value,
         e = $("ee").value || (s ? hm(Math.min(1439, mn(s) + 60)) : "");
       if (!title) return error(tr("Enter a task name."));
+      if (!validDate(k)) return error(tr("Choose a valid date."));
       if (e && (!s || s >= e)) return error(tr("Choose a start time before the end time."));
       const all = $("future")?.checked;
-      if (all && day !== k) return error(tr("Change the date for a single occurrence only."));
+      if (all && from !== k) return error(tr("Change the date for a single occurrence only."));
       const data = { t: title, c, s: s || undefined, e: e || undefined };
       const item = t || { id: S.id++, d: false };
-      if (t && day !== k) {
-        bdel(day, id);
+      if (t && from !== k) {
+        bdel(from, id);
         delete item.rid;
       }
-      if (!t || day !== k) bl(k).push(item);
+      if (!t || from !== k) bl(k).push(item);
       Object.assign(item, data);
       delete item.sample;
       if (all) {
@@ -69,8 +71,10 @@ function openEd(id, start, draftInput) {
         (S.rec ??= []).push({ ...data, id: item.rid, r, start: k, dow: (parse(k).getDay() + 6) % 7 });
       }
       if (draftInput) draftInput.value = "";
-      day = k;
-      resetDay();
+      if (view !== "month" || mv !== "week") {
+        day = k;
+        resetDay();
+      }
       finish(t ? tr("Task updated") : tr("Task added"));
     },
     t ? button(tr("Delete"), "deleteTask", "link danger") : "",
@@ -82,7 +86,11 @@ function openEd(id, start, draftInput) {
         modal.querySelectorAll("[data-cat]").forEach((x) => x.setAttribute("aria-pressed", x === btn));
       }),
   );
-  if (t) modal.querySelector('[data-do="deleteTask"]').dataset.id = t.id;
+  if (t) {
+    const del = modal.querySelector('[data-do="deleteTask"]');
+    del.dataset.id = t.id;
+    del.dataset.c = from;
+  }
   $("et").select();
 }
 function error(msg) {
@@ -218,17 +226,21 @@ const actions = {
     setGlass(enabled);
     document.querySelector(".glass-toggle")?.setAttribute("aria-checked", String(enabled));
   },
-  palette(d) {
-    setPalette(d.palette);
-    applyTheme();
-    render();
+  palette(d, b) {
+    if (!appearanceMotion && getPalette() === d.palette) return;
+    changeAppearance(b, () => { setPalette(d.palette); applyTheme(); render(); });
   },
-  mode() {
-    setT(document.documentElement.dataset.theme === "light" ? "dark" : "light");
-    applyTheme();
-    render();
+  mode(d, b) {
+    changeAppearance(b, () => {
+      setT(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+      applyTheme();
+      render();
+    });
   },
+  weekFocus: () => setWeekFocus(!weekFocus),
   new: () => openEd(),
+  weekEdit(d) { if (validDate(d.c) && bget(d.c,d.id)) openEd(d.id, null, null, d.c); },
+  weekNew(d) { if (validDate(d.c)) openEd(null, d.m === undefined ? null : Math.min(1425,Math.max(0,+d.m)), null, d.c); },
   quickEditor: () => openEd(null, null, $("quickTitle")),
   newHabit: () => editHabit(),
   boardAdd: (d) => addBoardTask(document.querySelector(`.bin[data-c="${d.c}"]`)),
@@ -287,7 +299,7 @@ const actions = {
   },
   deleteTask(d) {
     const sn = JSON.stringify(S);
-    bdel(day, d.id);
+    bdel(validDate(d.c) ? d.c : day, d.id);
     finish(tr("Task deleted"), sn);
   },
   deleteHabit(d) {
@@ -370,7 +382,7 @@ function gotoDay(k) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
-  if (b && dataAvailable() && Object.hasOwn(actions, b.dataset.do)) actions[b.dataset.do](b.dataset);
+  if (b && dataAvailable() && Object.hasOwn(actions, b.dataset.do)) actions[b.dataset.do](b.dataset, b);
 });
 document.addEventListener("submit", (e) => {
   if (e.target.id != "quick" || !dataAvailable()) return;
@@ -658,3 +670,16 @@ function closeGoalCalendar() {
 }
 window.addEventListener("resize", closeGoalCalendar);
 window.addEventListener("scroll", closeGoalCalendar, { passive: true });
+
+// Fixed mobile navigation tracks the content width, including the reserved
+// scrollbar gutter. Observing only the existing shell avoids modal-specific jumps.
+if (typeof ResizeObserver === "function") {
+  const layoutShell = document.querySelector(".shell");
+  if (layoutShell) {
+    new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width + "px";
+      if (layoutShell.style.getPropertyValue("--shell-width") !== width)
+        layoutShell.style.setProperty("--shell-width", width);
+    }).observe(layoutShell);
+  }
+}

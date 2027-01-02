@@ -9,6 +9,7 @@ let fb = null, user = null, authPhase = FB_CONFIG ? "starting" : "guest",
   profileEpoch = 0, unsub = null, pushT = null, pending = null,
   cloudBase = null, cloudRecovery = null, ready = false, dirty = false, writing = null,
   syncMsg = "", authErr = "", signInBusy = false, deletionBusy = false, deletionState = "";
+let guestSignup = null, guestImportBusy = false;
 const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || "");
 const isCurrent = (epoch, uid) =>
   epoch === profileEpoch && user?.uid === uid && fb?.auth.currentUser?.uid === uid;
@@ -37,11 +38,15 @@ function accountStatus() {
   if (deletionBusy) return tr("Processing account deletion…");
   if (!user) return FB_CONFIG && !fb ? tr("Google connection unavailable") : tr("Local guest profile");
   if (syncMsg) return tr(syncMsg);
+  if (guestImportBusy) return tr("Copying your guest plan…");
+  if (guestTransferOffered()) return tr("Choose how to start your account");
   if (!ready) return tr("Loading your private data…");
   if (dirty || writing) return tr("Saving changes…");
   return tr("Synced");
 }
 function stopSync() {
+  guestSignup = null;
+  guestImportBusy = false;
   clearTimeout(pushT);
   pushT = null;
   unsub?.();
@@ -62,8 +67,17 @@ function changeProfile(next) {
     return;
   }
   const starting = authPhase === "starting";
+  // Retain only the one popup attempt that really began in this guest profile.
+  const attempt = authPhase === "guest" && signInBusy && next && guestSignup?.epoch === profileEpoch &&
+    (!guestSignup.uid || guestSignup.uid === next.uid) ? guestSignup : null;
+  if (attempt) attempt.raw = guestPlanForSignup();
   ++profileEpoch;
   stopSync();
+  if (attempt?.raw) {
+    guestSignup = attempt;
+    attempt.uid = next.uid;
+    attempt.epoch = profileEpoch;
+  }
   deletionBusy = false;
   deletionState = "";
   user = next || null;
@@ -92,6 +106,8 @@ function readSnapshot(snap) {
   return { ts: d.ts, state };
 }
 function applySnapshot(snapshot) {
+  guestSignup = null;
+  guestImportBusy = false;
   deletionState = "";
   cloudBase = snapshot.ts;
   cloudRecovery = null;
@@ -101,6 +117,100 @@ function applySnapshot(snapshot) {
   pending = null;
   syncMsg = "";
   render();
+}
+// Never inspect the quarantined old shared browser key, or copy automatically.
+function guestPlanForSignup() {
+  if (authPhase !== "guest" || user || guestRecovery || guestUnsaved) return null;
+  const meaningful = Object.values(S.tasks || {}).some(list => list.length) ||
+    ["habits","inbox","rec","goals"].some(k=>S[k]?.length) ||
+    ["hab","habQty","notes","mood","sleep","water","refl","sleepT","cfg","skip"].some(k=>Object.keys(S[k]||{}).length) || S.plan;
+  if (!meaningful) return null;
+  try {
+    const raw = JSON.stringify(S);
+    parsePlan(raw, CLOUD_MAX_BYTES);
+    return raw;
+  } catch { return null; }
+}
+function guestTransferOffered() {
+  const a = guestSignup;
+  return !!a && a.isNew === true && a.empty && !ready && authPhase === "account" &&
+    isCurrent(a.epoch,a.uid);
+}
+function applyInitialSnapshot(snapshot) {
+  const a = guestSignup;
+  if (!a || !isCurrent(a.epoch,a.uid) || snapshot.state || snapshot.ts !== null) {
+    applySnapshot(snapshot);
+    return;
+  }
+  // The actual server read (not cache) confirmed absence. Wait for popup metadata
+  // even if onAuthStateChanged and onSnapshot ran before signInWithPopup resolved.
+  a.empty = true;
+  if (a.isNew === null) return;
+  if (!a.isNew) { applySnapshot(snapshot); return; }
+  if (!guestImportBusy) syncMsg = "";
+  render();
+}
+async function chooseGuestTransfer(copy) {
+  if (!guestTransferOffered() || guestImportBusy) return;
+  const a = guestSignup, {epoch,uid} = a;
+  if (!copy) {
+    applySnapshot({ts:null,state:null});
+    view = "today"; render();
+    return;
+  }
+  guestImportBusy = true;
+  syncMsg = "";
+  render();
+  try {
+    const state = parsePlan(a.raw,CLOUD_MAX_BYTES);
+    const ts = Date.now();
+    state.ts = ts;
+    const json = JSON.stringify(state);
+    parsePlan(json,CLOUD_MAX_BYTES);
+    const ref = fb.F.doc(fb.db,"users",uid);
+    await fb.F.runTransaction(fb.db, async tx => {
+      if (!isCurrent(epoch,uid) || guestSignup !== a || authPhase !== "account") throw Error("profile-changed");
+      const current = await tx.get(ref);
+      if (!isCurrent(epoch,uid) || guestSignup !== a || authPhase !== "account") throw Error("profile-changed");
+      // Only ever create an absent plan, including when an account has an empty
+      // existing snapshot or deletion marker. A retry can never replace it.
+      if (current.exists()) throw Error("plan-exists");
+      tx.set(ref,{json,ts});
+    });
+    if (!isCurrent(epoch,uid) || authPhase !== "account") return;
+    // The listener may already have delivered the committed or a newer snapshot.
+    if (guestSignup === a) applySnapshot({ts,state});
+    if (ready) {view = "today";render();toast(tr("Guest plan copied. Your local copy is unchanged."));}
+  } catch(e) {
+    if (!isCurrent(epoch,uid) || guestSignup !== a) return;
+    if (e.message === "plan-exists") {
+      guestSignup = null;
+      guestImportBusy = false;
+      syncMsg = "An existing cloud plan was found. Guest data was not copied.";
+      startSync(); render();
+    } else {
+      syncMsg = "Could not copy the guest plan. Your local copy is unchanged. Try again.";
+    }
+  } finally {
+    if (isCurrent(epoch,uid) && guestSignup === a) {
+      guestImportBusy = false;
+      render();
+    }
+  }
+}
+function guestTransferCard() {
+  if (!guestTransferOffered()) return "";
+  const disabled = guestImportBusy ? "disabled" : "";
+  return `<section class="card guest-transfer" aria-labelledby="guestTransferTitle">
+    <h2 id="guestTransferTitle">${tr("Keep your progress?")}</h2>
+    <p>${tr("This is your first Google registration in Orbita. You already have a guest plan on this device.")}</p>
+    <p><strong>${esc(String(user.email || user.displayName || tr("Orbita user")))}</strong></p>
+    <p>${tr("Copy your tasks, goals, habits, notes and wellness records to this private Google account to sync them across devices. Your original guest plan stays on this device.")}</p>
+    ${syncMsg || guestImportBusy ? `<p role="status">${esc(accountStatus())}</p>` : ""}
+    <div class="profile-actions"><button type="button" class="primary mint-action" data-a="copyGuestPlan" ${disabled}>${tr("Copy my plan")}</button>
+      <button type="button" class="chip" data-a="startFresh" ${disabled}>${tr("Start from scratch")}</button></div>
+    <p class="mu">${tr("Other Google accounts remain separate. This option never merges into an existing plan.")}</p>
+  </section>`;
 }
 function lockCloudSession() {
   ++profileEpoch;
@@ -138,7 +248,7 @@ function startSync() {
       }
       if (deletionState === "pending") return;
       if (!ready) {
-        applySnapshot(remote);
+        applyInitialSnapshot(remote);
       } else if (remote.ts !== cloudBase) {
         // Never replace an edited local snapshot. The transaction below detects
         // a concurrent edit, instead of silently overwriting another device.
@@ -147,6 +257,7 @@ function startSync() {
         } else applySnapshot(remote);
       }
     } catch {
+      if (!ready && snap.exists()) { guestSignup = null; guestImportBusy = false; }
       const raw = snap.exists() ? snap.data()?.json : null;
       cloudRecovery = typeof raw === "string" && raw.length <= BACKUP_MAX_BYTES ? { epoch, uid, raw } : null;
       syncMsg = "Cloud data could not be read. No data was overwritten.";
@@ -234,7 +345,7 @@ async function pushNow() {
   return !dirty;
 }
 async function retrySync() {
-  if (!user || !fb || deletionBusy) return;
+  if (!user || !fb || deletionBusy || guestImportBusy) return;
   if (deletionState === "unknown") deletionState = "";
   if (!ready) startSync();
   else if (dirty) await pushNow();
@@ -274,11 +385,20 @@ async function signIn(ageConfirmed = false) {
   }
   authErr = "";
   signInBusy = true;
+  const attempt = {epoch:profileEpoch, uid:null, raw:null, isNew:null, empty:false};
+  guestSignup = attempt;
   render();
   try {
     const provider = new fb.Au.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await fb.Au.signInWithPopup(fb.auth, provider);
+    const result = await fb.Au.signInWithPopup(fb.auth, provider);
+    if (guestSignup === attempt && result.user?.uid === fb.auth.currentUser?.uid &&
+        (!attempt.uid || attempt.uid === result.user.uid)) {
+      attempt.uid = result.user.uid;
+      attempt.isNew = fb.Au.getAdditionalUserInfo(result)?.isNewUser === true;
+      if (authPhase === "guest" && profileEpoch === attempt.epoch) changeProfile(result.user);
+      if (guestSignup === attempt && attempt.empty) applyInitialSnapshot({ts:null,state:null});
+    }
   } catch (e) {
     authErr = e.code === "auth/popup-blocked" ? "Allow pop-ups for Orbita and try again."
       : e.code === "auth/unauthorized-domain" ? "This website is not authorized for Google sign-in."
@@ -286,11 +406,18 @@ async function signIn(ageConfirmed = false) {
       : "Google sign-in failed. Please try again.";
   } finally {
     signInBusy = false;
+    if (guestSignup === attempt) {
+      if (authPhase === "guest") guestSignup = null;
+      else if (attempt.isNew === null) {
+        attempt.isNew = false;
+        if (attempt.empty) applyInitialSnapshot({ts:null,state:null});
+      }
+    }
     render();
   }
 }
 async function requestAccountDeletion() {
-  if (!ACCOUNT_DELETION_ENABLED || !user || !fb || deletionBusy || authPhase !== "account") return;
+  if (!ACCOUNT_DELETION_ENABLED || !user || !fb || deletionBusy || guestImportBusy || authPhase !== "account") return;
   const uid = user.uid;
   let epoch = profileEpoch, sent = false;
   deletionBusy = true;
@@ -334,7 +461,7 @@ async function requestAccountDeletion() {
   }
 }
 async function signOut(discard = false) {
-  if (!user || !fb || deletionBusy || authPhase === "signing-out") return;
+  if (!user || !fb || deletionBusy || guestImportBusy || authPhase === "signing-out") return;
   const epoch = profileEpoch, uid = user.uid;
   authPhase = "signing-out";
   clearTimeout(pushT);
@@ -367,7 +494,7 @@ async function signOut(discard = false) {
   }
 }
 window.addEventListener("beforeunload", e => {
-  if ((user && dirty) || (authPhase === "guest" && guestUnsaved)) { e.preventDefault(); e.returnValue = ""; }
+  if ((user && (dirty || guestImportBusy)) || (authPhase === "guest" && guestUnsaved)) { e.preventDefault(); e.returnValue = ""; }
 });
 window.addEventListener("online", () => { if (user && dirty && !writing) void pushNow(); });
 function openGuest() {
@@ -381,8 +508,8 @@ function acct() {
 function vProfile() {
   const details = user ? `<div class="profile-identity"><span class="profile-avatar">${UI}</span><div><h2>${esc(String(user.displayName || tr("Orbita user")))}</h2><p>${esc(String(user.email || ""))}</p></div></div>` : "";
   const google = `<button class="primary google-login" data-a="gi" ${!fb || signInBusy || authPhase !== "guest" ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.2 3-7.3z"/><path fill="#34a853" d="M12 22c2.7 0 5-1 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z"/><path fill="#fbbc05" d="M6.5 13.9a6 6 0 0 1 0-3.8V7.5H3.2a10 10 0 0 0 0 9z"/><path fill="#ea4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.5 9.5 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6.1z"/></svg>${tr("Sign in with Google")}</button>`;
-  const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>${tr("Retry sync")}</button>${ready && dirty && authPhase === 'account' ? ("<button class=\"chip\" data-a=\"ex\">"+tr("Export backup")+"</button>") + (syncMsg ? ("<button class=\"chip danger\" data-a=\"discardSignOut\">"+tr("Sign out without saving")+"</button>") : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" || deletionBusy ? "disabled" : ""}>${LO}${tr("Sign out")}</button></div>` :
-    `<h2>${tr("Connect your Google account")}</h2><p>${tr("Sign in to keep tasks, habits and wellness records private and synced across devices. Your local guest data will not be imported automatically.")}</p>${google}${!FB_CONFIG ? ("<p class=\"mu\">"+tr("Google sign-in is not configured yet. You can keep using Orbita locally.")+"</p>") : !fb && authErr ? ("<button class=\"chip\" data-a=\"guestLocal\">"+tr("Continue with local guest data")+"</button>") : ""}`;
-  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings"><section class="card profile-card">${body}${cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid) ? `<p>${tr("The original cloud record is intact. Download a copy before attempting recovery.")}</p><button class="chip" data-a="recoverCloud">${tr("Download original cloud data")}</button>` : ""}${legalLinks()}${orbitaSupportEmail() ? supportAction() : ""}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
-  ${languagePicker()}${dataAvailable() ? ("<section class=\"card\"><h2>"+tr("Data &amp; privacy")+"</h2><p>"+tr("Each Google account keeps its own data. Guest mode keeps a separate, persistent local plan. Switching accounts never imports or resets either dataset. Backups are available in Settings.")+"</p><button class=\"chip\" data-a=\"v\" data-v=\"theme\">"+tr("Open Settings")+"</button></section>") : ""}</div>`;
+  const body = user ? `${details}<div class="profile-actions"><button class="chip" id="retrySync" data-a="retry" ${syncMsg ? "" : "hidden"}>${tr("Retry sync")}</button>${ready && dirty && authPhase === 'account' ? ("<button class=\"chip\" data-a=\"ex\">"+tr("Export backup")+"</button>") + (syncMsg ? ("<button class=\"chip danger\" data-a=\"discardSignOut\">"+tr("Sign out without saving")+"</button>") : '') : ""}<button class="chip" data-a="so" ${authPhase === "signing-out" || deletionBusy || guestImportBusy ? "disabled" : ""}>${LO}${tr("Sign out")}</button></div>` :
+    `<h2>${tr("Connect your Google account")}</h2><p>${tr("Sign in to sync your private plan across devices. On first registration you can choose to copy your existing guest plan.")}</p>${google}${!FB_CONFIG ? ("<p class=\"mu\">"+tr("Google sign-in is not configured yet. You can keep using Orbita locally.")+"</p>") : !fb && authErr ? ("<button class=\"chip\" data-a=\"guestLocal\">"+tr("Continue with local guest data")+"</button>") : ""}`;
+  return `<header class="hd"><h1>${tr("Profile")}</h1></header><div class="settings">${guestTransferCard()}<section class="card profile-card">${body}${cloudRecovery && isCurrent(cloudRecovery.epoch, cloudRecovery.uid) ? `<p>${tr("The original cloud record is intact. Download a copy before attempting recovery.")}</p><button class="chip" data-a="recoverCloud">${tr("Download original cloud data")}</button>` : ""}${legalLinks()}${orbitaSupportEmail() ? supportAction() : ""}<p id="accountStatus" role="status">${esc(accountStatus())}</p>${user && ACCOUNT_DELETION_ENABLED ? accountDeletionAction() : ""}${authErr ? `<p role="alert">${esc(tr(authErr))}</p>` : ""}</section>
+  ${languagePicker()}${dataAvailable() ? ("<section class=\"card\"><h2>"+tr("Data &amp; privacy")+"</h2><p>"+tr("Each Google account keeps its own data. On first registration you may copy your guest plan by choice. Switching accounts never merges or resets either plan. Backups are available in Settings.")+"</p><button class=\"chip\" data-a=\"v\" data-v=\"theme\">"+tr("Open Settings")+"</button></section>") : ""}</div>`;
 }

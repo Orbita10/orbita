@@ -1999,3 +1999,8 @@ dialog .control-trigger { font-size:15px; font-weight:500; }
   .language-mobile .language-choices button { min-width:42px; min-height:35px; }
 }
 @media(max-width:340px) { .language-mobile { gap:6px; } .language-mobile .language-choices button { min-width:38px; } }
+
+.guest-transfer { display:grid; gap:14px; border-color:color-mix(in srgb,var(--mint) 35%,var(--bd)); }
+.guest-transfer p { margin:0; line-height:1.5; }
+.guest-transfer .profile-actions { margin-top:4px; }
+.guest-transfer .profile-actions button { min-height:44px; }

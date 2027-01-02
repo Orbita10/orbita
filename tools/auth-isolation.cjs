@@ -203,4 +203,69 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
     checkExtras({steps:[{t:"Item",d:false,html:"<script>"}]},false);
     checkExtras({goalId:"2"},false);
   });
+  // Simulate both orders of Firebase popup completion and server listener delivery.
+  storage.set("orbit-guest-v3",editedGuest);run("loadGuest()");
+  const guestBefore=storage.get("orbit-guest-v3");
+  fake.Au.GoogleAuthProvider=class {setCustomParameters(){}};
+  fake.Au.getAdditionalUserInfo=result=>({isNewUser:result.isNew});
+  async function popup(uid,isNew,{snapshotFirst=true,cacheOnly=false,authFirst=true}={}){
+    fake.Au.signInWithPopup=async()=>{
+      context.next=user(uid);auth.currentUser=context.next;
+      if(authFirst){run("changeProfile(next)");if(snapshotFirst)deliver(listeners.at(-1),doc.get("users/"+uid),cacheOnly);}
+      return {user:context.next,isNew};
+    };
+    await run("signIn(true)");
+    if(!snapshotFirst&&!cacheOnly)deliver(listeners.at(-1),doc.get("users/"+uid));
+  }
+  let writes=jobs.length;
+  await popup("NEW",true);
+  check("First registration waits for explicit choice; guest data is not displayed or written",()=>{
+    assert.equal(run("guestTransferOffered()"),true);assert.equal(run("dataAvailable()"),false);
+    assert.doesNotMatch(textState(),/GUEST_EDIT/);assert.equal(jobs.length,writes);
+  });
+  await run("chooseGuestTransfer(true)");
+  check("Explicit first-registration copy creates only selected UID and retains original guest",()=>{
+    assert.equal(jobs.length,writes+1);assert.equal(jobs.at(-1).ref,"users/NEW");
+    assert.match(doc.get("users/NEW").json,/GUEST_EDIT/);assert.equal(storage.get("orbit-guest-v3"),guestBefore);
+    assert.equal(run("dataAvailable()"),true);assert.equal(run("guestTransferOffered()"),false);
+  });
+  await run("signOut()");assert.equal(storage.get("orbit-guest-v3"),guestBefore);
+  writes=jobs.length;
+  await popup("NEW",false);
+  check("Re-entry loads existing account, never reoffers or merges guest",()=>{assert.equal(run("guestTransferOffered()"),false);assert.equal(run("dataAvailable()"),true);assert.equal(jobs.length,writes);});
+  await run("signOut()");
+  await popup("OLD_NO_PLAN",false,{snapshotFirst:false});
+  check("Existing Google identity with absent plan never receives an import offer",()=>{assert.equal(run("guestTransferOffered()"),false);assert.equal(run("dataAvailable()"),true);assert.equal(doc.has("users/OLD_NO_PLAN"),false);});
+  await run("signOut()");
+  await popup("EMPTY_CHOICE",true,{snapshotFirst:false,authFirst:false});
+  check("Popup result first and listener later still offers choice",()=>assert.equal(run("guestTransferOffered()"),true));
+  await run("chooseGuestTransfer(false)");
+  check("Start from scratch stays empty and makes no guest upload",()=>{assert.equal(run("dataAvailable()"),true);assert.doesNotMatch(textState(),/GUEST_EDIT/);assert.equal(doc.has("users/EMPTY_CHOICE"),false);assert.equal(storage.get("orbit-guest-v3"),guestBefore);});
+  await run("signOut()");
+  await popup("CACHE",true,{cacheOnly:true});
+  check("Cached absence never permits a copy",()=>{assert.equal(run("guestTransferOffered()"),false);assert.equal(run("dataAvailable()"),false);});
+  deliver(listeners.at(-1),undefined);
+  assert.equal(run("guestTransferOffered()"),true);
+  failWrite=true;await run("chooseGuestTransfer(true)");failWrite=false;
+  check("Failed copy can retry without changing guest or uploading twice",()=>{assert.equal(run("guestTransferOffered()"),true);assert.equal(doc.has("users/CACHE"),false);assert.equal(storage.get("orbit-guest-v3"),guestBefore);});
+  await run("chooseGuestTransfer(true)");assert.match(doc.get("users/CACHE").json,/GUEST_EDIT/);
+  await run("signOut()");
+  await popup("RACE",true);
+  const concurrent=record(state("OTHER_DEVICE",Date.now()));doc.set("users/RACE",concurrent);
+  await run("chooseGuestTransfer(true)");deliver(listeners.at(-1),concurrent);
+  check("Concurrent account plan cannot be overwritten",()=>{assert.equal(doc.get("users/RACE"),concurrent);assert.match(textState(),/OTHER_DEVICE/);assert.doesNotMatch(textState(),/GUEST_EDIT/);});
+  await run("signOut()");
+  await popup("STALE",true);
+  holdWrite=true;const copying=run("chooseGuestTransfer(true)");await Promise.resolve();
+  switchTo("OTHER");deliver(listeners.at(-1),undefined);
+  holdWrite=false;releaseWrite();await copying;
+  check("Account switch cancels in-flight guest copy",()=>{assert.equal(doc.has("users/STALE"),false);assert.equal(doc.has("users/OTHER"),false);assert.doesNotMatch(textState(),/GUEST_EDIT/);});
+  await run("signOut()");
+  storage.set("orbit-guest-v3",JSON.stringify({tasks:{},habits:[],hab:{},id:100}));run("loadGuest()");
+  await popup("EMPTY_GUEST",true);
+  check("Empty guest has no import offer",()=>{assert.equal(run("guestTransferOffered()"),false);assert.equal(run("dataAvailable()"),true);});
+  await run("signOut()");
+  storage.set("orbit-guest-v3",broken);run("loadGuest()");
+  await popup("BROKEN_GUEST",true);
+  check("Quarantined guest and old shared backup are never copied",()=>{assert.equal(run("guestTransferOffered()"),false);assert.equal(doc.has("users/BROKEN_GUEST"),false);assert.equal(storage.get("orbit-guest-v3"),broken);});
 })().catch(e=>{console.error(e);process.exitCode=1;});

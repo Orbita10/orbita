@@ -1,5 +1,20 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "Copying your guest plan…": ["Копирование гостевого плана…", "Mehmon rejangiz nusxalanmoqda…"],
+ "Choose how to start your account": ["Выберите, с чего начать", "Akkauntni qanday boshlashni tanlang"],
+ "Guest plan copied. Your local copy is unchanged.": ["План скопирован. Гостевые данные сохранены без изменений.", "Reja nusxalandi. Mahalliy nusxa o‘zgarmadi."],
+ "An existing cloud plan was found. Guest data was not copied.": ["Найден существующий облачный план. Гостевые данные не скопированы.", "Mavjud bulut rejasi topildi. Mehmon ma’lumotlari nusxalanmadi."],
+ "Could not copy the guest plan. Your local copy is unchanged. Try again.": ["Не удалось скопировать план. Гостевые данные не изменились. Попробуйте ещё раз.", "Mehmon rejasini nusxalab bo‘lmadi. Mahalliy nusxa o‘zgarmadi. Qayta urinib ko‘ring."],
+ "Keep your progress?": ["Сохранить ваш прогресс?", "Taraqqiyotingizni saqlaysizmi?"],
+ "This is your first Google registration in Orbita. You already have a guest plan on this device.": ["Вы впервые регистрируетесь в Orbita через Google. На этом устройстве уже есть гостевой план.", "Orbita’da Google orqali ilk bor ro‘yxatdan o‘tyapsiz. Bu qurilmada mehmon rejangiz bor."],
+ "Copy your tasks, goals, habits, notes and wellness records to this private Google account to sync them across devices. Your original guest plan stays on this device.": ["Скопируйте задачи, цели, привычки, заметки и записи самочувствия в этот личный аккаунт Google для синхронизации между устройствами. Исходный гостевой план останется на устройстве.", "Vazifalar, maqsadlar, odatlar, eslatmalar va salomatlik qaydlarini qurilmalar orasida sinxronlash uchun shu shaxsiy Google akkauntiga nusxalang. Asl mehmon rejasi qurilmada qoladi."],
+ "Copy my plan": ["Перенести мой план", "Rejamni nusxalash"],
+ "Start from scratch": ["Начать с нуля", "Noldan boshlash"],
+ "Other Google accounts remain separate. This option never merges into an existing plan.": ["Другие аккаунты Google остаются отдельными. Существующие планы не объединяются.", "Boshqa Google akkauntlari alohida qoladi. Mavjud rejalar birlashtirilmaydi."],
+ "Each Google account keeps its own data. On first registration you may copy your guest plan by choice. Switching accounts never merges or resets either plan. Backups are available in Settings.": ["У каждого аккаунта Google свои данные. При первой регистрации можно по желанию скопировать гостевой план. Переключение аккаунтов не объединяет и не сбрасывает планы. Резервные копии доступны в настройках.", "Har bir Google akkaunti o‘z ma’lumotlarini saqlaydi. Ilk ro‘yxatdan o‘tishda mehmon rejasini ixtiyoriy nusxalashingiz mumkin. Akkauntlarni almashtirish rejalarni birlashtirmaydi yoki o‘chirmaydi. Zaxira nusxalari sozlamalarda."],
+ "Sign in to sync your private plan across devices. On first registration you can choose to copy your existing guest plan.": ["Войдите для синхронизации личного плана между устройствами. При первой регистрации можно перенести существующий гостевой план.", "Shaxsiy rejangizni qurilmalar orasida sinxronlash uchun kiring. Ilk ro‘yxatdan o‘tganda mavjud mehmon rejasini nusxalash mumkin."],
+ "Your guest plan stays in this browser. You can copy it once when registering a new Google account; the original remains separate.": ["Гостевой план хранится в этом браузере. При первой регистрации через Google можно скопировать его в новый аккаунт; исходный план остаётся отдельно.", "Mehmon rejasi shu brauzerda saqlanadi. Google orqali ilk ro‘yxatdan o‘tganda uni yangi akkauntga nusxalash mumkin; asl nusxa alohida qoladi."],
+
  "Daily amount (optional)": ["Норма в день (необязательно)", "Kunlik miqdor (ixtiyoriy)"],
  "Unit": ["Единица", "Birlik"],
  "pages": ["страниц", "sahifa"],

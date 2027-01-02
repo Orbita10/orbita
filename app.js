@@ -522,7 +522,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const a = b.dataset.a,
     D = b.dataset;
-  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal", "recoverCloud", "deleteAccount"].includes(a)) return;
+  if (!dataAvailable() && !["so", "gi", "retry", "v", "guestLocal", "recoverCloud", "deleteAccount", "copyGuestPlan", "startFresh"].includes(a)) return;
   if (a === "v" && !dataAvailable() && D.v !== "profile") return;
   if (a == "v") {
     view = D.v;
@@ -673,6 +673,9 @@ document.addEventListener("click", (e) => {
     return;
   } else if (a == "gi") {
     signIn();
+    return;
+  } else if (a == "copyGuestPlan" || a == "startFresh") {
+    void chooseGuestTransfer(a === "copyGuestPlan");
     return;
   } else if (a == "so") {
     void signOut();

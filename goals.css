@@ -239,3 +239,52 @@
 .goal-linked-track { grid-column:1/-1; height:5px; background:var(--bd); border-radius:10px; overflow:hidden; }
 .goal-linked-track i { display:block; height:100%; background:var(--ac); border-radius:10px; }
 .goal-linked-hint { margin-inline-start:auto; font-size:11px; color:var(--mu); }
+
+/* Goal criteria demo */
+.goal-basis { display:block; color:var(--mu); font-size:12px; margin-top:7px; overflow-wrap:anywhere; }
+.goal-config { display:grid; gap:14px; }
+.goal-config [hidden] { display:none !important; }
+.goal-config .mu { font-size:12px; line-height:1.5; margin:5px 0; }
+.goal-config #goalRepeatSelection { display:grid; gap:12px; }
+.goal-choices { display:grid; gap:4px; max-height:210px; overflow:auto; border:1px solid var(--bd); border-radius:10px; padding:5px; margin-top:6px; }
+#modal .goal-choice { display:flex; align-items:center; flex-direction:row; gap:9px; padding:8px; margin:0; border-radius:7px; cursor:pointer; }
+.goal-choice:hover { background:var(--sf2); }
+#modal .goal-choice input { width:18px; height:18px; flex:none; accent-color:var(--ac); }
+.goal-choice span { min-width:0; overflow-wrap:anywhere; }
+.goal-choice small { display:block; color:var(--mu); font-weight:400; }
+.goalFoot { flex-wrap:wrap; }
+
+.goal-conditions { grid-column:1/-1; display:grid; gap:13px; }
+.goal-condition { display:grid; gap:5px; }
+.goal-condition>div:first-child { display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:13px; }
+.goal-condition>div:first-child span { overflow-wrap:anywhere; min-width:0; }
+.goal-condition>div:first-child b { flex:none; color:var(--tx); font-variant-numeric:tabular-nums; }
+.goal-condition-track { height:6px; background:var(--bd); border-radius:20px; position:relative; }
+.goal-condition-track i { display:block; background:var(--tone); height:100%; border-radius:20px; transition:width .2s ease; }
+.goal-condition-track em { position:absolute; height:10px; width:2px; background:var(--tx); top:-2px; border-radius:2px; }
+.goal-condition small { font-size:11px; color:var(--mu); }
+.goal-condition .pace-ok { color:var(--mint); }
+.goal-condition .pace-behind { color:var(--k3); }
+#goalConditions { display:grid; gap:12px; margin-bottom:10px; }
+.criterion-editor { display:grid; gap:10px; border:1px solid var(--bd); border-radius:12px; padding:12px; background:var(--sf2); }
+.criterion-heading { display:flex; align-items:center; justify-content:space-between; }
+.criterion-heading .icon:disabled { opacity:.2; }
+#modal .criterion-editor label { margin:0; }
+#modal .criterion-editor .goal-choices { max-height:150px; background:var(--sf); }
+#addCondition { border:1px dashed var(--bd); width:100%; justify-content:center; }
+/* Only the goal fields scroll. Header and actions stay outside that scrollport. */
+#modal:has(.goal-config) { padding:0; max-height:calc(100dvh - 28px); overflow:hidden; }
+#modal:has(.goal-config)>form { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; max-height:calc(100dvh - 28px); min-width:0; --goal-pad:24px; }
+#modal:has(.goal-config)>form>.pair { margin:0; padding:var(--goal-pad) var(--goal-pad) 14px; }
+#modal .goal-config { min-height:0; overflow:auto; overscroll-behavior:contain; align-content:start; padding:6px var(--goal-pad) 12px; }
+#modal:has(.goal-config) #error:not(:empty) { margin:0; padding:8px var(--goal-pad); }
+#modal:has(.goal-config) footer { margin:0; padding:12px var(--goal-pad) var(--goal-pad); border-top:1px solid var(--bd); background:var(--sf); flex-wrap:wrap; justify-content:flex-end; }
+@media(max-width:480px) {
+  #modal:has(.goal-config)>form { --goal-pad:18px; }
+  #modal:has(.goal-config) footer { padding-bottom:18px; }
+}
+#addCondition { display:flex; align-items:center; gap:6px; }
+@media(max-width:480px) {
+  .criterion-editor .fields[data-field="amount"] { grid-template-columns:1fr; }
+  .criterion-editor .fields[data-field="amount"]>label { width:100%; }
+}

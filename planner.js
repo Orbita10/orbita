@@ -203,6 +203,65 @@ function progress(tasks, habits) {
  <div class="metrics">${metric("today", a, tasks.length, "task")}${metric("habits", b, habits.length, "habit")}</div></section>`;
 }
 // Goal progress is derived (not persisted) so unlinking restores manual history.
+function goalTaskChoices() {
+  return [...Object.entries(S.tasks).flatMap(([date,tasks])=>tasks.map(t=>({...t,date}))),
+    ...(S.inbox||[]).map(t=>({...t,date:""}))];
+}
+function habitQuantity(h,k) {
+  return (S.habQty||{})[h.id+"|"+k] || 0;
+}
+function logHabitQuantity(h,k,value) {
+  const key=h.id+"|"+k;
+  if(value>0) (S.habQty??={})[key]=value; else if(S.habQty) delete S.habQty[key];
+  if(S.habQty && !Object.keys(S.habQty).length) delete S.habQty;
+  if(value>=h.daily) S.hab[key]=1; else delete S.hab[key];
+}
+function toggleHabit(id,k) {
+  const h=S.habits.find(h=>h.id===Number(id)), key=id+"|"+k;
+  if(!h||!validDate(k)||k>TODAY||!hSch(h,k)) return;
+  if(h.daily) logHabitQuantity(h,k,S.hab[key]?0:h.daily);
+  else S.hab[key]?delete S.hab[key]:(S.hab[key]=1);
+}
+function habitQuantityButton(h,k) {
+  if(!h.daily||k>TODAY) return "";
+  return `<button type="button" class="habit-quantity chip" data-do="habitQuantity" data-id="${h.id}" data-k="${k}" aria-label="${tr("Log amount")}: ${esc(h.n)}">${habitQuantity(h,k)}/${h.daily} ${esc(h.unit)} ${ic("plus")}</button>`;
+}
+function goalCount(g) {
+  const c=g.criteria;
+  if (!c || c.mode==="manual") return null;
+  if(c.mode==="mixed"){
+    const parts=c.items.map(item=>({item,...goalCount({...g,criteria:item})}));
+    const fraction=parts.reduce((s,p)=>s+Math.min(1,p.done/p.total),0)/parts.length;
+    return {total:100,done:100*fraction,parts,complete:parts.every(p=>p.done>=p.total)};
+  }
+  if(c.mode==="number") return {total:c.target,done:c.current};
+  if (c.mode==="tasks") {
+    const byId=new Map(goalTaskChoices().map(t=>[t.id,t]));
+    return {total:c.ids.length,done:c.ids.filter(id=>{
+      const t=byId.get(id);return t?.d && (!t.date || t.date<=TODAY);
+    }).length,missing:c.ids.filter(id=>!byId.has(id)).length};
+  }
+  const within=k=>k>=c.start && k<=g.due && k<=TODAY;
+  if(c.mode==="quantity"){
+    const habit=S.habits.find(h=>h.id===c.source && h.unit===c.unit);
+    let amount=0;
+    if(habit) for(const [key,value] of Object.entries(S.habQty||{})){
+      const [id,date]=key.split("|");if(Number(id)===c.source&&within(date))amount+=value;
+    }
+    return {total:c.target,done:amount,missing:!habit};
+  }
+  const dates=new Set();
+  if (c.mode==="habit") {
+    for(const [key,done] of Object.entries(S.hab)){
+      const [id,date]=key.split("|");
+      if(done && Number(id)===c.source && within(date)) dates.add(date);
+    }
+  } else {
+    for(const [date,tasks] of Object.entries(S.tasks))
+      if(within(date)&&tasks.some(t=>t.rid===c.source&&t.d)) dates.add(date);
+  }
+  return {total:c.target,done:dates.size};
+}
 function linkedGoalStats() {
   const result = new Map();
   for (const list of [...Object.values(S.tasks), S.inbox || []]) for (const t of list) {
@@ -216,8 +275,10 @@ function linkedGoalStats() {
 function effectiveGoals() {
   const counts = linkedGoalStats();
   return (S.goals || []).map(g => {
-    const linked = counts.get(g.id);
-    return linked ? { ...g, p: Math.round(100 * linked.done / linked.total), d: linked.done === linked.total, linked } : g;
+    const linked = g.criteria ? goalCount(g) : counts.get(g.id);
+    if(!linked)return g;
+    const done=linked.complete??linked.done>=linked.total;
+    return {...g,p:done?100:Math.min(99,Math.round(100*linked.done/linked.total)),d:done,linked};
   });
 }
 function taskStepReset(steps) {
@@ -338,7 +399,7 @@ function habitsToday(hs) {
      return `<span class="${state}" role="img" aria-label="${label}" title="${label}"></span>`;
    }).join("");
    return `<div class="routine ${done ? "dn" : ""}"><button class="ck" data-a="hb" data-h="${h.id}" data-k="${day}" aria-label="${tr("Complete")} ${esc(h.n)}" aria-pressed="${done}">${done ? CK : ""}</button>
-   <button data-do="habit" data-id="${h.id}">${esc(h.n)}</button><small>${s ? ic("flame") + " " + s + tr("d") : hLab(h)}</small>
+   <button data-do="habit" data-id="${h.id}">${esc(h.n)}</button><small>${h.daily?habitQuantityButton(h,day):s ? ic("flame") + " " + s + tr("d") : hLab(h)}</small>
    <div class="habit-week">${history}</div></div>`;
  }).join("") || ("<button class=\"link\" data-do=\"newHabit\">"+tr("Add a habit to this day")+"</button>")}
  </section>`;

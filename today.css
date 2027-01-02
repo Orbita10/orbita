@@ -633,3 +633,7 @@ dialog .smart-entry-notice { color: var(--mu); margin: 0 0 10px; font-size: 13px
 .task-step-row .step-remove { color:var(--mu); height:34px; width:32px; padding:6px; }
 #addTaskStep { margin-top:8px; min-height:36px; display:inline-flex; align-items:center; gap:6px; }
 #addTaskStep svg { width:15px;height:15px; }
+
+.agenda .routine .habit-quantity { font-size:11px; white-space:nowrap; padding:4px 7px; color:var(--tx); text-decoration:none; display:inline-flex; align-items:center; gap:3px; }
+.habit-quantity svg { width:13px; height:13px; }
+#rad .habit-quantity { width:100%; justify-content:center; margin-bottom:6px; }

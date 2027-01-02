@@ -33,11 +33,11 @@ function stepEditorRow(step = { t: "", d: false }) {
   return `<div class="task-step-row"><input type="checkbox" class="step-done" aria-label="${tr("Subtask completed")}" ${step.d ? "checked" : ""}><input type="text" class="step-title" maxlength="140" aria-label="${tr("Subtask name")}" placeholder="${tr("Subtask name")}" value="${esc(step.t)}"><button type="button" class="icon step-remove" aria-label="${tr("Remove subtask")}">${XI}</button></div>`;
 }
 function taskExtraFields(t) {
-  const goals = S.goals || [], steps = t?.steps || [];
+  const goals = (S.goals || []).filter(g=>!g.criteria), steps = t?.steps || [];
   return `<details class="task-extra-editor" ${steps.length || t?.goalId != null ? "open" : ""}>
     <summary>${tr("Checklist and goal")}</summary>
     <label>${tr("Linked goal")}<select id="taskGoal"><option value="">${tr("No linked goal")}</option>${goals.map(g=>`<option value="${g.id}" ${g.id===t?.goalId?"selected":""}>${esc(g.t)}</option>`).join("")}</select></label>
-    <p class="task-extra-note">${tr("Goal progress follows completed linked tasks. A repeating task links only this occurrence.")}</p>
+    <p class="task-extra-note">${tr("New goals are linked from their own settings. This list supports existing legacy goals.")}</p>
     <div id="taskSteps" class="step-list">${steps.map(stepEditorRow).join("")}</div>
     <button class="chip" type="button" id="addTaskStep">${ic("plus")}${tr("Add subtask")}</button>
     <p class="task-extra-note">${tr("Check off steps here and save. The task itself is completed separately.")}</p>
@@ -327,14 +327,21 @@ function editHabit(id) {
   form(
     h ? tr("Edit habit") : tr("Add habit"),
     `<label>${tr("Habit name")}<input id="habitName" maxlength="90" value="${esc(h?.n || "")}" required autocomplete="off"></label>
+ <div class="fields"><label>${tr("Daily amount (optional)")}<input type="number" id="habitDaily" min="1" max="1000000" step="1" value="${h?.daily||""}" ${h&&!h.daily?"disabled":""}></label>
+ <label>${tr("Unit")}<input id="habitUnit" maxlength="30" value="${esc(h?.unit||"")}" placeholder="${tr("pages")}" ${h?"disabled":""}></label></div>
+ <p class="mu">${tr("Leave empty for a checkmark habit. Numeric habits log the actual daily amount.")}</p>
  <div class="weekdays">${DOW.map((d, i) => `<button class="chip" type="button" data-wd="${i}" aria-pressed="${selected.has(i)}">${d}</button>`).join("")}</div>`,
     h ? tr("Save changes") : tr("Add habit"),
     () => {
       const n = $("habitName").value.trim();
       if (!n || !selected.size) return error(tr("Enter a name and choose at least one day."));
-      const data = { n, days: selected.size === 7 ? undefined : [...selected].sort() };
+      const dailyRaw=$("habitDaily").value, daily=Number(dailyRaw), unit=$("habitUnit").value.trim();
+      if(dailyRaw && (!Number.isInteger(daily)||daily<1||daily>1000000||!unit))return error(tr("Enter a valid daily amount and unit."));
+      if(h?.daily && !dailyRaw)return error(tr("Keep the daily target for a numeric habit."));
+      const data = { n, days: selected.size === 7 ? undefined : [...selected].sort(), daily:dailyRaw?daily:undefined,unit:dailyRaw?unit:undefined };
       if (h) {
         Object.assign(h, data);
+        if(h.daily)for(const [key,value] of Object.entries(S.habQty||{}))if(key.startsWith(h.id+"|")){if(value>=h.daily)S.hab[key]=1;else delete S.hab[key]}
         delete h.sample;
       } else S.habits.push({ ...data, start: view === "today" ? day : TODAY, id: S.id++ });
       finish(tr("Habit saved"));
@@ -350,6 +357,20 @@ function editHabit(id) {
         btn.setAttribute("aria-pressed", selected.has(d));
       }),
   );
+}
+function clearHabitLogs(id) {
+  for(const ledger of [S.hab,S.habQty||{}])for(const key of Object.keys(ledger))if(key.startsWith(id+"|"))delete ledger[key];
+}
+function openHabitQuantity(id,k) {
+  const h=S.habits.find(h=>h.id===Number(id));
+  if(!h?.daily||!validDate(k)||k>TODAY||!hSch(h,k))return;
+  form(tr("Log amount"),
+    `<p><b>${esc(h.n)}</b> · ${formatControlDate(k)}</p><label>${tr("Actual amount")} (${esc(h.unit)})<input id="habitActual" type="number" min="0" max="1000000" step="1" value="${habitQuantity(h,k)||h.daily}" required></label><p class="mu">${tr("Save the total for this day, not an additional entry. Zero clears it.")}</p>`,
+    tr("Save changes"),()=>{
+      const value=Number($("habitActual").value);
+      if(!Number.isInteger(value)||value<0||value>1000000)return error(tr("Enter a valid amount."));
+      const snap=JSON.stringify(S);logHabitQuantity(h,k,value);finish(tr("Habit saved"),snap);
+    });
 }
 function logSleep() {
   const t = S.sleepT?.[day],
@@ -445,6 +466,99 @@ function starter(remove) {
   delete S.starter;
   finish(remove ? tr("Unused examples removed") : tr("Plan saved"), snap);
 }
+function openGoalConfig(g) {
+  if(!dataAvailable())return;
+  const c=g?.criteria, mode=g&&(c?.mode==="manual"||!c&&!linkedGoalStats().has(g.id))?"manual":"tracked";
+  const initial=c?.mode==="mixed"?c.items:c&&c.mode!=="manual"?[c]:g&&mode==="tracked"?[{mode:"tasks",ids:goalTaskChoices().filter(t=>t.goalId===g.id).map(t=>t.id)}]:[{mode:"tasks"}];
+  const choices=goalTaskChoices().sort((a,b)=>(a.date||"z").localeCompare(b.date||"z"));
+  const options=[["tasks","Selected tasks"],["habit","Habit repetitions"],["repeat","Repeating task"],["quantity","Habit amount"],["number","Numeric target"]];
+  let counter=0;
+  function append(item={mode:"tasks"}){
+    const key="criterion"+(++counter), selected=new Set(item.ids||[]);
+    const source=(type,items)=>`<label data-field="${type}">${tr(type==="repeat"?"Repeating task":"Habit")}<select id="${key}-${type}" data-source="${type}"><option value="">${tr("Choose a source")}</option>${items.map(t=>`<option value="${t.id}" ${item.mode===type&&item.source===t.id?"selected":""}>${esc(t.n||t.t)}${type==="quantity"?" · "+esc(t.unit):""}</option>`).join("")}</select></label>`;
+    const html=`<section class="criterion-editor"><div class="criterion-heading"><b>${tr("Condition")}</b><button type="button" class="icon remove-criterion" aria-label="${tr("Remove condition")}">${XI}</button></div>
+      <label>${tr("Progress counted by")}<select id="${key}-mode" class="criterion-mode">${options.map(([v,n])=>`<option value="${v}" ${item.mode===v?"selected":""}>${tr(n)}</option>`).join("")}</select></label>
+      <div data-field="tasks"><div class="goal-choices">${[...choices,...[...selected].filter(id=>!choices.some(t=>t.id===id)).map(id=>({id,t:tr("Source or task missing"),date:"",d:false}))].map(t=>`<label class="goal-choice"><input type="checkbox" class="criterion-task" value="${t.id}" ${selected.has(t.id)?"checked":""}><span>${esc(t.t)}<small>${t.date?formatControlDate(t.date):tr("Inbox")} · ${tr(t.d?"Completed":"Planned")}</small></span></label>`).join("")||tr("No tasks to select yet")}</div>${item.ids?.some(id=>!choices.some(t=>t.id===id))?`<p class="mu">${tr("Some selected tasks were removed. Review the list before saving.")}</p>`:""}</div>
+      ${source("habit",S.habits)}${source("repeat",S.rec||[])}${source("quantity",S.habits.filter(h=>h.daily))}
+      <label data-field="number">${tr("Condition name")}<input class="criterion-label" maxlength="140" value="${esc(item.label||"")}"></label>
+      <div class="fields" data-field="numeric"><label>${tr("Actual amount")}<input type="number" class="criterion-current" min="0" max="1000000000" step="1" value="${item.current||0}"></label><label>${tr("Unit")}<input class="criterion-unit" maxlength="30" value="${esc(item.unit||"")}"></label></div>
+      <div class="fields" data-field="amount"><label data-field="start">${tr("Start date")}<input id="${key}-start" type="date" min="1000-01-01" max="9999-12-31" value="${item.start||TODAY}"></label><label>${tr("Target amount")}<input type="number" class="criterion-target" min="1" max="1000000000" step="1" value="${item.target||20}"></label></div>
+    </section>`;
+    $("goalConditions").insertAdjacentHTML("beforeend",html);
+    const row=$("goalConditions").lastElementChild;enhanceFormControls(row);
+    const sel=row.querySelector(".criterion-mode");
+    function refresh(){
+      const m=sel.value;
+      row.querySelectorAll("[data-field]").forEach(el=>{
+        const f=el.dataset.field;
+        const show=f===m||f==="amount"&&m!=="tasks"||f==="start"&&["habit","repeat","quantity"].includes(m)||f==="numeric"&&m==="number";
+        el.hidden=!show;
+      });
+      row.querySelectorAll("input,select").forEach(el=>{el.disabled=!!el.closest("[data-field][hidden]")});
+    }
+    sel.addEventListener("change",refresh);refresh();
+    row.querySelector(".remove-criterion").onclick=()=>{row.remove();updateButtons()};
+    updateButtons();
+  }
+  function updateButtons(){
+    const rows=[...$("goalConditions").children];
+    rows.forEach((r,i)=>{r.querySelector(".criterion-heading b").textContent=tr("Condition")+" "+(i+1);r.querySelector(".remove-criterion").disabled=rows.length<=1});
+    $("addCondition").disabled=rows.length>=12;
+  }
+  form(g?tr("Edit goal"):tr("New goal"),`<div class="goal-config">
+    <label>${tr("Goal name")}<input id="goalTitle" maxlength="1000" required value="${esc(g?.t??$("gi")?.value??"")}"></label>
+    <label>${tr("Target date")}<input type="date" id="goalDue" min="1000-01-01" max="9999-12-31" value="${esc(g?.due??$("gd")?.value??"")}"></label>
+    <div class="goal-mode-select"><label>${tr("Tracking method")}<select id="goalKind"><option value="manual" ${mode==="manual"?"selected":""}>${tr("Manual progress")}</option><option value="tracked" ${mode==="tracked"?"selected":""}>${tr("Measurable conditions")}</option></select></label></div>
+    <div id="goalTracked"><div id="goalConditions"></div><button type="button" class="chip" id="addCondition">${ic("plus")} ${tr("Add condition")}</button><p class="mu">${tr("All conditions must be reached. Overall progress is the average of their percentages, capped at 100% each.")}</p></div>
+    </div>`,g?tr("Save changes"):tr("Add goal"),()=>{
+      const title=$("goalTitle").value.trim(),due=$("goalDue").value,manual=$("goalKind").value==="manual";
+      if(!title)return error(tr("Enter a goal name."));
+      if(due&&!validDate(due))return error(tr("Choose a valid date."));
+      let criteria={mode:"manual"};
+      if(!manual){
+        const items=[];
+        for(const row of $("goalConditions").children){
+          const mode=row.querySelector(".criterion-mode").value;
+          if(mode==="tasks"){
+            const ids=[...row.querySelectorAll(".criterion-task:checked")].map(t=>Number(t.value));
+            if(!ids.length||ids.length>200)return error(tr("Choose between 1 and 200 tasks."));
+            items.push({mode,ids});continue;
+          }
+          const target=Number(row.querySelector(".criterion-target").value);
+          if(!Number.isInteger(target)||target<1||target>1000000000)return error(tr("Enter a valid amount."));
+          if(mode==="number"){
+            const label=row.querySelector(".criterion-label").value.trim(),unit=row.querySelector(".criterion-unit").value.trim(),current=Number(row.querySelector(".criterion-current").value);
+            if(!label||!Number.isInteger(current)||current<0||current>1000000000)return error(tr("Enter a condition name and amount."));
+            items.push({mode,label,unit,target,current});continue;
+          }
+          const source=Number(row.querySelector("[data-source="+mode+"]").value),start=row.querySelector('input[type=date]').value;
+          if(!source)return error(tr("Choose a source"));
+          if(!validDate(start)||!validDate(due)||start>due)return error(tr("Choose a start date and deadline in order."));
+          if(mode!=="quantity"&&(target>3660||target>Math.round((parse(due)-parse(start))/864e5)+1))return error(tr("The target exceeds the number of days in this period."));
+          const item={mode,source,start,target};
+          if(mode==="quantity")item.unit=S.habits.find(h=>h.id===source)?.unit;
+          if(mode==="quantity"&&!item.unit)return error(tr("Choose a source"));
+          items.push(item);
+        }
+        if(!items.length)return error(tr("Add condition"));
+        criteria={mode:"mixed",items};
+      }
+      const snap=JSON.stringify(S),goal=g||{id:S.id++,p:0,d:false};
+      if(g&&manual&&g.criteria?.mode!=="manual"){const old=effectiveGoals().find(x=>x.id===g.id);goal.p=old.p;goal.d=old.d}
+      Object.assign(goal,{t:title,due,criteria});
+      if(!g)(S.goals??=[]).push(goal);
+      for(const list of [...Object.values(S.tasks),S.inbox||[]])for(const t of list)if(t.goalId===goal.id)delete t.goalId;
+      if($("gi"))$("gi").value="";if($("gd"))$("gd").value="";
+      resetGoalFilters("all");finish(tr(g?"Goal updated":"Goal added"),snap);
+    });
+  initial.forEach(append);
+  $("addCondition").onclick=()=>append();
+  const refresh=()=>{
+    const hidden=$("goalKind").value==="manual";$("goalTracked").hidden=hidden;
+    $("goalConditions").querySelectorAll("input,select").forEach(el=>el.disabled=hidden||!!el.closest("[data-field][hidden]"));
+  };
+  $("goalKind").addEventListener("change",refresh);refresh();
+}
 const actions = {
   glass() {
     const enabled = document.documentElement.dataset.glass !== "on";
@@ -475,6 +589,7 @@ const actions = {
   newHabit: () => editHabit(),
   boardAdd: (d) => addBoardTask(document.querySelector(`.bin[data-c="${d.c}"]`)),
   habit: (d) => editHabit(d.id),
+  habitQuantity: d=>openHabitQuantity(d.id,d.k),
   sleepLog: logSleep,
   wellness: targets,
   search,
@@ -485,9 +600,9 @@ const actions = {
     $("goalSearch").focus();
   },
   newGoal() {
-    if (!$("gi").value.trim()) return $("gi").focus();
-    $("gi").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    openGoalConfig();
   },
+  editGoal: d => openGoalConfig((S.goals || []).find(g=>String(g.id)===d.g)),
   prevMonth: () => calendarShift(-1),
   nextMonth: () => calendarShift(1),
   close: () => modal.close(),
@@ -537,7 +652,7 @@ const actions = {
   deleteHabit(d) {
     const sn = JSON.stringify(S);
     S.habits = S.habits.filter((h) => h.id != d.id);
-    for (const key of Object.keys(S.hab)) if (key.startsWith(d.id + "|")) delete S.hab[key];
+    clearHabitLogs(d.id);
     finish(tr("Habit deleted"), sn);
   },
   filter() {

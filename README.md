@@ -84,3 +84,24 @@ Local verification: `node tools/smart-entry.cjs`,
 `node tools/auth-isolation.cjs`, and
 `CHROMIUM=/path/to/chromium python tools/release-planner-browser.py`
 (Playwright installed). Browser coverage uses synthetic guest data only.
+
+### Goals 2.1: measurable goals and numeric habits
+
+Goals may use manual progress or explicit, independently measured conditions:
+selected task IDs, daily habit completions, repeating-task completions,
+numeric habit totals, and manually updated numeric targets. Multiple conditions
+are averaged with each capped at 100%; completion requires every condition.
+Existing linked goals remain usable; editing converts to explicit criteria.
+The goal editor keeps its actions separate from its scrollable fields.
+
+The local profile key, cloud document envelope, authentication, rules and billing
+are unchanged. Optional goal `criteria`, habit `daily`/`unit`, and `habQty`
+ledger are validated in backup, guest and cloud readers; no empty quantity map is
+added to old plans. Old web clients cannot read plans using the new fields:
+close old tabs and reopen the current version. Android preview cloud stays
+disabled until its validators and bundled UI support the new schema.
+No real user records are migrated by deployment.
+
+Verify with `node tools/auth-isolation.cjs` and
+`CHROMIUM=/path/to/chromium python tools/release-goals-browser.py`.
+The browser test uses synthetic legacy guest data on an isolated origin.

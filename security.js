@@ -23,7 +23,7 @@ function validate(j) {
   const flag = x => x === true || x === false || x === 0 || x === 1;
   const days = a => Array.isArray(a) && a.length >= 1 && a.length <= 7 &&
     a.every(n => Number.isInteger(n) && n >= 0 && n < 7) && new Set(a).size === a.length;
-  const fields = ["tasks", "habits", "hab", "notes", "mood", "id", "ts", "plan", "inbox", "rec",
+  const fields = ["tasks", "habits", "hab", "habQty", "notes", "mood", "id", "ts", "plan", "inbox", "rec",
     "goals", "sleep", "water", "refl", "sleepT", "cfg", "skip", "starter"];
   shape(j, fields);
   check(obj(j.tasks) && Array.isArray(j.habits) && id(j.id));
@@ -66,17 +66,38 @@ function validate(j) {
     check(validDate(k)); list(items, 2000, t => task(t));
   }
   list(j.habits, 500, h => {
-    shape(h, ["id", "n", "days", "start", "sample"]);
+    shape(h, ["id", "n", "days", "start", "sample","daily","unit"]);
+    check((h.daily==null&&h.unit==null)||(Number.isInteger(h.daily)&&num(h.daily,1,1000000)&&str(h.unit,30)&&h.unit.trim()));
     recordId(h.id);
     check(str(h.n, 90) && optional(h.days, days) && (!h.start || validDate(h.start)) && optional(h.sample, flag));
   });
   list(j.inbox ?? [], 2000, t => task(t));
   list(j.rec ?? [], 500, r => task(r, true));
   list(j.goals ?? [], 2000, g => {
-    shape(g, ["id", "t", "due", "p", "d", "prev"]);
+    shape(g, ["id", "t", "due", "p", "d", "prev", "criteria"]);
     recordId(g.id);
     check(str(g.t, 1000) && (!g.due || validDate(g.due)) && num(g.p, 0, 100) &&
       optional(g.d, flag) && optional(g.prev, n => num(n, 0, 100)));
+    if(g.criteria!=null){
+      const criterion=(c,top)=>{
+        check(obj(c)&&["manual","tasks","habit","repeat","quantity","number","mixed"].includes(c.mode));
+        if(c.mode==="manual"){check(top);shape(c,["mode"])}
+        else if(c.mode==="mixed"){
+          check(top);shape(c,["mode","items"]);list(c.items,12,item=>criterion(item,false));check(c.items.length>0)
+        }else if(c.mode==="tasks"){
+          shape(c,["mode","ids"]);list(c.ids,200,n=>{check(id(n));highestId=Math.max(highestId,n)});
+          check(c.ids.length>0 && new Set(c.ids).size===c.ids.length);
+        }else if(c.mode==="number"){
+          shape(c,["mode","label","unit","target","current"]);
+          check(str(c.label,140)&&c.label.trim()&&str(c.unit,30)&&Number.isInteger(c.target)&&num(c.target,1,1000000000)&&Number.isInteger(c.current)&&num(c.current,0,1000000000));
+        }else{
+          shape(c,["mode","source","start","target",...(c.mode==="quantity"?["unit"]:[])]);
+          check(id(c.source)&&validDate(c.start)&&validDate(g.due)&&c.start<=g.due&&Number.isInteger(c.target)&&num(c.target,1,c.mode==="quantity"?1000000000:3660));
+          if(c.mode==="quantity")check(str(c.unit,30)&&c.unit.trim());
+          highestId=Math.max(highestId,c.source);
+        }
+      };criterion(g.criteria,true);
+    }
   });
   const ledgerKey = k => {
     const m = /^(\d+)\|(.+)$/.exec(k);
@@ -88,6 +109,7 @@ function validate(j) {
     for (const [k, x] of Object.entries(j[field])) check(key(k) && value(x));
   };
   map("hab", ledgerKey, flag);
+  if (j.habQty != null) map("habQty",k=>{const ok=ledgerKey(k);if(ok)highestId=Math.max(highestId,Number(k.split("|")[0]));return ok},x=>Number.isInteger(x)&&num(x,1,1000000));
   map("skip", ledgerKey, flag);
   map("notes", validDate, x => str(x, BACKUP_MAX_BYTES));
   map("refl", validMonth, x => str(x, BACKUP_MAX_BYTES));

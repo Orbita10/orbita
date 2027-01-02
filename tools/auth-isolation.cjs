@@ -93,9 +93,9 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
   check("Cache ignored before server authentication",()=>assert.equal(run("dataAvailable()"),false));
   deliver(a,doc.get("users/A"));
   check("A receives only its own record",()=>{assert.equal(run("dataAvailable()"),true);assert.match(textState(),/ALPHA_PRIVATE/);assert.doesNotMatch(textState(),/GUEST_PRIVATE/);});
-  run(`S.notes["2026-12-31"]="ALPHA_EDIT"; S.goals=[{id:2,t:"ALPHA_GOAL",p:25,d:false}]; S.tasks["2026-12-31"][0].goalId=2; S.tasks["2026-12-31"][0].steps=[{t:"ALPHA_STEP",d:false}]; push();`);
+  run(`S.notes["2026-12-31"]="ALPHA_EDIT"; S.goals=[{id:2,t:"ALPHA_GOAL",p:25,d:false},{id:4,t:"ALPHA_NUMERIC",due:"2027-02-01",p:0,d:false,criteria:{mode:"mixed",items:[{mode:"quantity",source:3,start:"2026-12-31",target:300,unit:"pages"}]}}]; S.habits=[{id:3,n:"ALPHA_HABIT",daily:10,unit:"pages",start:"2026-12-31"}]; S.habQty={"3|2026-12-31":10}; S.tasks["2026-12-31"][0].goalId=2; S.tasks["2026-12-31"][0].steps=[{t:"ALPHA_STEP",d:false}]; push();`);
   assert.ok(await run("pushNow()"));
-  check("A edits save only to A",()=>{assert.match(doc.get("users/A").json,/ALPHA_EDIT/);assert.equal(JSON.parse(doc.get("users/A").json).tasks["2026-12-31"][0].goalId,2);assert.match(doc.get("users/A").json,/ALPHA_STEP/);assert.equal(doc.has("users/B"),false);});
+  check("A edits save only to A",()=>{assert.match(doc.get("users/A").json,/ALPHA_EDIT/);assert.equal(JSON.parse(doc.get("users/A").json).tasks["2026-12-31"][0].goalId,2);assert.match(doc.get("users/A").json,/ALPHA_STEP/);assert.equal(JSON.parse(doc.get("users/A").json).habQty["3|2026-12-31"],10);assert.equal(JSON.parse(doc.get("users/A").json).goals[1].criteria.items[0].target,300);assert.equal(doc.has("users/B"),false);});
   check("Account persistence cannot overwrite guest or the legacy backup",()=>{run("persist()");assert.equal(storage.get("orbit-guest-v3"),guestBackup);assert.match(storage.get("orbit-v2"),/LEGACY_PRIVATE/);assert.equal(run("hasLegacyGuestBackup()"),false);});
   // Capture a scheduled callback and a deferred remote update, then switch identities.
   run(`S.notes["2026-12-31"]="ALPHA_UNSAVED"; push();`);
@@ -169,7 +169,28 @@ const check=(name, fn)=>{fn();console.log("PASS",name);};
   check("Invalid guest plan quarantined without rendering or overwriting",()=>{assert.equal(run("guestRecovery"),true);assert.equal(storage.get("orbit-guest-v3"),broken);assert.doesNotMatch(textState(),/Bad/);});
   run("persist()");
   check("Edits cannot overwrite invalid local records",()=>assert.equal(storage.get("orbit-guest-v3"),broken));
-  check("Legacy plan with no new fields remains valid",()=>{context.raw=JSON.stringify(state("OLD_PLAN"));assert.equal(run("parsePlan(raw).tasks['2026-12-31'][0].t"),"OLD_PLAN");});
+  check("Legacy plan with no new fields remains valid",()=>{context.raw=JSON.stringify(state("OLD_PLAN"));assert.equal(run("parsePlan(raw).tasks['2026-12-31'][0].t"),"OLD_PLAN");assert.equal(run("Object.hasOwn(parsePlan(raw),'habQty')"),false);});
+  check("Numeric habits and mixed goals are bounded and strict",()=>{
+    const value=state("TEST");
+    value.habits=[{id:3,n:"Reading",daily:10,unit:"pages"}];
+    value.habQty={"3|2026-12-31":10};
+    value.goals=[{id:4,t:"Book",p:0,d:false,due:"2027-02-01",criteria:{mode:"mixed",items:[{mode:"quantity",source:3,start:"2026-12-31",target:300,unit:"pages"}]}}];
+    context.raw=JSON.stringify(value);assert.equal(run("parsePlan(raw).habQty['3|2026-12-31']"),10);
+    for(const mutate of [
+      v=>v.habits[0].daily=-1,
+      v=>v.habits[0].unit="",
+      v=>v.habQty["3|2026-12-31"]=Infinity,
+      v=>v.habQty["3|2026-12-31"]=1.5,
+      v=>v.goals[0].criteria.items[0].target=0,
+      v=>v.goals[0].criteria.items[0].unknown="x",
+      v=>v.goals[0].criteria.items=[{mode:"mixed",items:[]}],
+      v=>v.goals[0].criteria.items=Array(13).fill(v.goals[0].criteria.items[0]),
+      v=>v.goals[0].criteria.items[0].start="2028-01-01"
+    ]){
+      const bad=JSON.parse(JSON.stringify(value));mutate(bad);context.raw=JSON.stringify(bad);
+      assert.throws(()=>run("parsePlan(raw)"));
+    }
+  });
   check("New task fields remain strictly validated",()=>{
     const checkExtras=(extras,ok)=>{
       const value=state("TEST");Object.assign(value.tasks["2026-12-31"][0],extras);context.raw=JSON.stringify(value);

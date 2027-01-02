@@ -272,7 +272,7 @@ function vHabits() {
         scheduled = hSch(h, k),
         label = esc(h.n) + ", " + MON[o.m - 1] + " " + d,
         status = on ? tr("Done") : !scheduled ? tr("Not scheduled") : k > TODAY ? tr("Upcoming") : tr("Not done");
-      dots += `<button class="hdot trackDot ${on ? "on" : ""} ${k == TODAY ? "now" : ""} ${scheduled ? "" : "off"}" data-a="hb" data-h="${h.id}" data-k="${k}" ${k > TODAY || !scheduled ? "disabled" : ""} aria-pressed="${!!on}" aria-label="${label}" title="${label} · ${status}"><span>${d}</span></button>`;
+      dots += `<button class="hdot trackDot ${on ? "on" : ""} ${k == TODAY ? "now" : ""} ${scheduled ? "" : "off"}" data-a="hb" data-h="${h.id}" data-k="${k}" ${k > TODAY || !scheduled ? "disabled" : ""} aria-pressed="${!!on}" aria-label="${label}" title="${label} · ${status}${h.daily?" · "+habitQuantity(h,k)+" "+esc(h.unit):""}"><span>${d}</span></button>`;
     }
     return `<div class="hrow" style="--hc:${hcol(h)}"><div class="hm">${hmH(h)}</div><div class="hg" style="--n:${o.n}">${dots}</div><button class="x" data-a="dh" data-h="${h.id}" aria-label="${tr("Delete")} ${esc(h.n)}" title="${tr("Delete habit")}">${XI}</button></div>`;
   }).join("");
@@ -545,8 +545,9 @@ document.addEventListener("click", (e) => {
   else if (a == "td") day = TODAY;
   else if (a == "md") S.mood[day] = S.mood[day] == D.i ? undefined : +D.i;
   else if (a == "hb") {
-    const k = D.h + "|" + D.k;
-    S.hab[k] ? delete S.hab[k] : (S.hab[k] = 1);
+    const h=S.habits.find(h=>h.id===Number(D.h));
+    if(view==="habits" && h?.daily){openHabitQuantity(h.id,D.k);return}
+    toggleHabit(D.h,D.k);
     if (view == "habits") {
       save();
       hUpd(D.h, b);
@@ -558,9 +559,7 @@ document.addEventListener("click", (e) => {
     setTimeout(() => {
       if (epoch !== profileEpoch || !dataAvailable()) return;
       S.habits = S.habits.filter((h) => h.id != D.h);
-      Object.keys(S.hab).forEach((k) => {
-        if (k.split("|")[0] == D.h) delete S.hab[k];
-      });
+      clearHabitLogs(D.h);
       save();
       render();
       toast(tr("Habit deleted"), sn);
@@ -714,11 +713,10 @@ document.addEventListener("click", (e) => {
     refreshRadar(b);
     return;
   } else if (a == "hdt") {
-    const k = D.h + "|" + TODAY;
-    S.hab[k] ? delete S.hab[k] : (S.hab[k] = 1);
+    toggleHabit(D.h,TODAY);
   } else if (a == "gt") {
     const g = (S.goals || []).find((x) => x.id == D.g);
-    if (g && !linkedGoalStats().has(g.id)) {
+    if (g && (g.criteria?.mode === "manual" || !g.criteria && !linkedGoalStats().has(g.id))) {
       g.d = !g.d;
       if (g.d) {
         g.prev = g.p;
@@ -1379,6 +1377,7 @@ function radH() {
         <div><dt>${tr("Total days")}</dt><dd>${dates.length}</dd></div>
         <div><dt>${tr("Last done")}</dt><dd>${!last ? "—" : last === TODAY ? tr("Today") : MON[+last.slice(5,7)-1].slice(0,3)+" "+ +last.slice(8)}</dd></div>
       </dl>
+      ${h.daily?habitQuantityButton(h,TODAY):""}
       <button class="primary${!on && hSch(h,TODAY) ? " mint-action" : ""}" data-a="hdt" data-h="${h.id}" ${!on && !hSch(h,TODAY) ? "disabled" : ""}>${on ? tr("Undo today") : hSch(h,TODAY) ? tr("Mark done today") : tr("Rest day")}</button>
     </div>
     ${high && high[0].p !== low[0].p ? `<p class="habit-extremes">${tr("Highest completion ·")} <b>${esc(high[1])} ${high[0].p}%</b> <span>${tr("Lowest ·")} <b>${esc(low[1])} ${low[0].p}%</b></span></p>` : ""}`;
@@ -1396,10 +1395,41 @@ function dueTxt(g) {
   const days = Math.round((parse(g.due) - parse(TODAY)) / 864e5);
   const date = MON[+g.due.slice(5, 7) - 1].slice(0, 3) + " " + +g.due.slice(8)
     + (g.due.slice(0, 4) === TODAY.slice(0, 4) ? "" : ", " + g.due.slice(0, 4));
-  if (g.d) return tr("Target was ") + date;
+  if (g.d) return tr("Deadline") + ": " + date;
   const unit = countLabel(Math.abs(days),"day","days");
   return days === 0 ? tr("Due today") : date + " · " +
     (days < 0 ? `${-days} ${unit} ${tr("overdue")}` : `${days} ${unit} ${tr("left")}`);
+}
+function goalBasis(g) {
+  const c=g.criteria;
+  if(!c)return "";
+  if(c.mode==="manual")return tr("Manual progress");
+  if(c.mode==="mixed"){
+    const n=c.items.length;
+    return n+" "+(orbitLanguage==="ru"?(n===1?"условие":n>=2&&n<=4?"условия":"условий"):orbitLanguage==="en"&&n===1?"condition":tr("conditions"));
+  }
+  if(c.mode==="tasks")return tr("Selected tasks")+(g.linked.missing?" · "+g.linked.missing+" "+tr("missing tasks"):"");
+  if(c.mode==="number")return c.label;
+  const source=(c.mode==="repeat"?S.rec||[]:S.habits).find(t=>t.id===c.source);
+  return (source?(source.n||source.t):tr("Source removed"))+" · "+formatControlDate(c.start)+" – "+formatControlDate(g.due);
+}
+function goalConditionLabel(c) {
+  if(c.mode==="tasks")return tr("Selected tasks");
+  if(c.mode==="number")return c.label;
+  const source=(c.mode==="repeat"?S.rec||[]:S.habits).find(t=>t.id===c.source);
+  return source?(source.n||source.t):tr("Source removed");
+}
+function goalConditionsMarkup(g) {
+  const parts=g.linked.parts||[{item:g.criteria,...g.linked}];
+  return `<div class="goal-conditions" role="group" aria-label="${tr("Goal conditions")}">${parts.map(p=>{
+    const c=p.item,percent=Math.min(100,p.done/p.total*100),unit=c.unit||tr(c.mode==="tasks"?"tasks":"repetitions");
+    const elapsed=c.start?Math.max(0,Math.min(1,(Math.round((parse(TODAY)-parse(c.start))/864e5)+1)/(Math.round((parse(g.due)-parse(c.start))/864e5)+1))):null;
+    const expected=elapsed==null?null:p.total*elapsed;
+    const pace=expected==null||p.done>=p.total?"":p.done+0.0001>=expected?tr("On pace"):tr("Behind pace");
+    return `<div class="goal-condition"><div><span>${esc(goalConditionLabel(c))}${p.missing?` <small>· ${tr("Source or task missing")}</small>`:""}</span><b>${p.done}/${p.total} ${esc(unit)}</b></div>
+      <div class="goal-condition-track" role="progressbar" aria-label="${esc(goalConditionLabel(c))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.done>=p.total?100:Math.min(99,Math.round(percent))}"><i style="width:${percent}%"></i>${elapsed==null?"":`<em style="left:${elapsed*100}%"></em>`}</div>
+      ${pace?`<small class="${p.done+0.0001>=expected?"pace-ok":"pace-behind"}">${pace} · ${tr("Expected by today")}: ${Math.min(p.total,Math.ceil(expected-0.000001))} ${esc(unit)}</small>`:""}</div>`;
+  }).join("")}</div>`;
 }
 function goalCard(g) {
   const state = g.d ? "done" : g.due && g.due < TODAY ? "late" : g.p > 0 ? "started" : "planned";
@@ -1408,6 +1438,7 @@ function goalCard(g) {
     <div class="goalMain">
       <span class="goalState">${status}</span>
       <h3 class="gt">${esc(g.t)}</h3>
+      ${g.criteria ? `<span class="goal-basis">${esc(goalBasis(g))}</span>` : ""}
     </div>
     <div class="goalGauge" aria-hidden="true">
       <svg viewBox="0 0 64 64">
@@ -1416,10 +1447,11 @@ function goalCard(g) {
       </svg>
       <b>${g.p}%</b>
     </div>
-    ${g.linked ? `<div class="goal-linked-meter" role="progressbar" aria-label="${tr("Linked task progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.p}"><span><b>${g.linked.done}/${g.linked.total}</b> ${tr("linked tasks completed")}</span><span class="goal-auto-label">${tr("Automatic")}</span><div class="goal-linked-track"><i style="width:${g.p}%"></i></div></div>` : `<input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="${tr("Progress,")} ${esc(g.t)}" aria-valuetext="${g.p}%">`}
+    ${g.linked && g.criteria ? goalConditionsMarkup(g) : g.linked ? `<div class="goal-linked-meter" role="progressbar" aria-label="${tr("Linked task progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.p}"><span><b>${g.linked.done}/${g.linked.total}</b> ${tr(g.criteria && ["habit","repeat"].includes(g.criteria.mode) ? "repetitions completed" : "linked tasks completed")}</span><span class="goal-auto-label">${tr("Automatic")}</span><div class="goal-linked-track"><i style="width:${g.p}%"></i></div></div>` : `<input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="${tr("Progress,")} ${esc(g.t)}" aria-valuetext="${g.p}%">`}
     <div class="goalFoot">
       <span>${ic("month")}${dueTxt(g)}</span>
-      ${g.linked ? `<span class="goal-linked-hint">${tr("Complete linked tasks to advance")}</span>` : `<button class="goalToggle" data-a="gt" data-g="${g.id}" aria-label="${g.d ? tr("Reopen") : tr("Complete")} ${esc(g.t)}">${ic(g.d ? "habits" : "today")}${g.d ? tr("Reopen") : tr("Complete")}</button>`}
+      ${g.linked ? `<span class="goal-linked-hint">${tr(g.criteria?"Reach every condition to finish":"Complete linked tasks to advance")}</span>` : `<button class="goalToggle" data-a="gt" data-g="${g.id}" aria-label="${g.d ? tr("Reopen") : tr("Complete")} ${esc(g.t)}">${ic(g.d ? "habits" : "today")}${g.d ? tr("Reopen") : tr("Complete")}</button>`}
+      <button type="button" class="goalToggle" data-do="editGoal" data-g="${g.id}">${tr("Edit")}</button>
       <button class="icon" data-a="gx" data-g="${g.id}" title="${tr("Delete goal")}" aria-label="${tr("Delete")} ${esc(g.t)}">${XI}</button>
     </div>
   </article>`;
@@ -1470,7 +1502,7 @@ function vGoals() {
     <input id="gi" maxlength="1000" value="${esc(title)}" placeholder="${tr("What’s your next goal?")}" aria-label="${tr("Goal name")}" autocomplete="off">
     <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? formatControlDate(due) : tr("Target date")}</span></button>
     <div id="goalPicker" popover="auto" role="dialog" aria-label="${tr("Choose target date")}"></div>
-    <button class="primary mint-action" data-do="newGoal">${ic("plus")}${tr("Add goal")}</button>
+    <button class="primary mint-action" data-do="newGoal">${ic("plus")}${tr("Configure goal")}</button>
   </div>
   <section class="refl">
     <div class="pair"><h2>${tr("Monthly reflection")}</h2><div class="nav">
@@ -1521,29 +1553,15 @@ document.addEventListener("keydown", (e) => {
   if (t.classList.contains("bin")) {
     addBoardTask(t);
   } else if (t.id == "gi") {
-    const v = t.value.trim();
-    if (!v || e.isComposing) return;
-    (S.goals = S.goals || []).push({
-      id: S.id++,
-      t: v,
-      due: ($("gd") || {}).value || "",
-      p: 0,
-      d: false,
-    });
-    t.value = "";
-    $("gd").value = "";
-    resetGoalFilters();
-    save();
-    render();
-    const n = $("gi");
-    if (n) n.focus();
+    if (e.isComposing) return;
+    openGoalConfig();
   }
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (dataAvailable() && t.classList && t.classList.contains("gr")) {
     const g = (S.goals || []).find((x) => x.id == t.dataset.g);
-    if (g && !linkedGoalStats().has(g.id)) {
+    if (g && (g.criteria?.mode === "manual" || !g.criteria && !linkedGoalStats().has(g.id))) {
       g.p = +t.value;
       g.d = g.p == 100;
       t.setAttribute("aria-valuetext", g.p + "%");

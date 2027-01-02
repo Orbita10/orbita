@@ -45,7 +45,7 @@ function validate(j) {
     a.forEach(fn);
   };
   const task = (t, recurring = false) => {
-    shape(t, ["id", "t", "c", "d", "s", "e", "rid", "sample", "mv", ...(recurring ? ["r", "start", "dow"] : [])]);
+    shape(t, ["id", "t", "c", "d", "s", "e", "rid", "sample", "mv", "steps", ...(!recurring ? ["goalId"] : []), ...(recurring ? ["r", "start", "dow"] : [])]);
     recordId(t.id);
     check(str(t.t, 140) && Number.isInteger(t.c) && num(t.c, 0, 3));
     check(optional(t.d, flag) && optional(t.sample, flag) && optional(t.mv, flag) && optional(t.rid, id));
@@ -53,6 +53,13 @@ function validate(j) {
       (time(t.s) && time(t.e) && t.s < t.e));
     if (recurring) check(validDate(t.start) && ["w", "d", "wk"].includes(t.r) &&
       (t.r === "wk" ? Number.isInteger(t.dow) && num(t.dow, 0, 6) : optional(t.dow, d => Number.isInteger(d) && num(d, 0, 6))));
+    if (t.steps != null) list(t.steps, 20, step => {
+      shape(step, ["t", "d"]);
+      check(str(step.t, 140) && step.t.trim().length > 0 && typeof step.d === "boolean");
+      if (recurring) check(step.d === false);
+    });
+    check(optional(t.goalId, id));
+    if (t.goalId != null) highestId = Math.max(highestId, t.goalId);
     if (t.rid != null) highestId = Math.max(highestId, t.rid);
   };
   for (const [k, items] of Object.entries(j.tasks)) {

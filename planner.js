@@ -19,6 +19,7 @@ function installStarter() {
 }
 const paths = {
   plus: "M5 12h14M12 5v14",
+  conflict: "M12 3 22 20H2L12 3ZM12 9v4M12 16h.01",
   expand: "M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5",
   contract: "M3 8h5V3M21 8h-5V3M16 21v-5h5M3 16h5v5",
   minus: "M5 12h14",
@@ -35,6 +36,7 @@ const paths = {
   note: "M5 3h14v13l-5 5H5zM14 21v-5h5M9 8h6M9 12h4",
   stats: "M4 20V12M12 20V4M20 20V8",
   star: "M12 2l3 6.6 7 .9-5.1 5 1.4 7-6.3-3.4-6.3 3.4 1.4-7-5.1-5 7-.9z",
+  globe: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20",
   close: "M6 6l12 12M18 6 6 18",
   arrow: "M4 12h16m-6-6 6 6-6 6",
 };
@@ -70,10 +72,11 @@ function side() {
   const nav = ([v, l, i]) =>
     `<button class="nv ${view === v ? "on" : ""}" data-a="v" data-v="${v}" ${view === v ? 'aria-current="page"' : ""}>${ic(i || v)}<span class="nav-label-text">${l}</span></button>`;
   if (!dataAvailable()) {
-    $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div><div class="sp"></div><div class="sideEnd">${acct()}</div>`;
+    $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div>${languageShortcut("desktop")}<div class="sp"></div><div class="sideEnd">${acct()}</div>`;
     return;
   }
   $("side").innerHTML = `<div class="brand"><img src="assets/orbita-mark.svg" alt="">Orbita</div>
+ ${view !== "theme" ? languageShortcut("desktop") : ""}
  <div class="nav-label">${tr("Plan")}</div>
  ${[
    ["today", tr("Today")],
@@ -199,12 +202,43 @@ function progress(tasks, habits) {
  </svg><strong aria-hidden="true">${rollingNumber(from+"%",p+"%",p>from)}</strong><span>${p === 100 ? tr("Day complete") : tr("Daily progress")}</span></div>
  <div class="metrics">${metric("today", a, tasks.length, "task")}${metric("habits", b, habits.length, "habit")}</div></section>`;
 }
+// Goal progress is derived (not persisted) so unlinking restores manual history.
+function linkedGoalStats() {
+  const result = new Map();
+  for (const list of [...Object.values(S.tasks), S.inbox || []]) for (const t of list) {
+    if (t.goalId == null) continue;
+    const row = result.get(t.goalId) || { total: 0, done: 0 };
+    row.total++; if (t.d) row.done++;
+    result.set(t.goalId, row);
+  }
+  return result;
+}
+function effectiveGoals() {
+  const counts = linkedGoalStats();
+  return (S.goals || []).map(g => {
+    const linked = counts.get(g.id);
+    return linked ? { ...g, p: Math.round(100 * linked.done / linked.total), d: linked.done === linked.total, linked } : g;
+  });
+}
+function taskStepReset(steps) {
+  return steps?.length ? steps.map(step => ({ t: step.t, d: false })) : undefined;
+}
+function taskExtrasLabel(t) {
+  const steps=t.steps||[], goal=(S.goals||[]).find(g=>g.id===t.goalId);
+  return (steps.length ? `, ${tr("Checklist progress")}: ${steps.filter(s=>s.d).length}/${steps.length}` : "")+
+    (goal ? `, ${tr("Linked goal")}: ${esc(goal.t)}` : "");
+}
+function taskExtras(t) {
+  const steps = t.steps || [], goal = (S.goals || []).find(g => g.id === t.goalId);
+  if (!steps.length && !goal) return "";
+  return `<span class="task-extras">${steps.length ? `<span class="task-extra" title="${tr("Checklist progress")}" aria-label="${tr("Checklist progress")}: ${steps.filter(s=>s.d).length}/${steps.length}">${ic("today")} ${steps.filter(s=>s.d).length}/${steps.length}</span>` : ""}${goal ? `<span class="task-extra task-goal-link" title="${esc(goal.t)}" aria-label="${tr("Linked goal")}: ${esc(goal.t)}">${ic("goals")}</span>` : ""}</span>`;
+}
 function taskLine(t) {
   const st = tState(t);
   return `<div class="task ${t.d ? "dn" : st === "live" ? "live" : ""}"><button class="ck" data-a="tg" data-i="${t.id}" aria-pressed="${!!t.d}" aria-label="${tr("Complete")} ${esc(t.t)}">${t.d ? CK : ""}</button>
- <button class="taskName" data-a="te" data-i="${t.id}" aria-label="${tr("Edit")} ${esc(t.t)}${t.s ? `, ${t.s} to ${t.e}` : ""}">
+ <button class="taskName" data-a="te" data-i="${t.id}" aria-label="${tr("Edit")} ${esc(t.t)}${t.s ? `, ${t.s} to ${t.e}` : ""}${taskExtrasLabel(t)}">
  <small>${t.s ? `<time>${t.s}</time><time>${t.e}</time>` : ic("clock")}</small>
- <span>${st === "live" ? ("<b>"+tr("Now")+"</b>") : ""}${esc(t.t)} ${t.rid ? ic("habits") : ""}</span></button>
+ <span>${st === "live" ? ("<b>"+tr("Now")+"</b>") : ""}${esc(t.t)} ${t.rid ? ic("habits") : ""}${taskExtras(t)}</span></button>
  <span class="tag k${t.c}">${CATS[t.c][0]}</span>
  ${iconBtn("options", tr("Task options"), "more", `data-id="${t.id}"`)}</div>`;
 }
@@ -227,6 +261,7 @@ function taskList(tasks) {
     );
   const remaining = tasks.filter((t) => !t.d).length;
   return `<section class="card tasks"><div class="pair"><h2>${tr("Day plan")}</h2><span class="remaining">${tasks.length ? remaining ? remaining + tr(" left") : tr("All done") : ""}</span>
+ <button type="button" class="chip smart-entry-link" data-do="smartEntry" aria-haspopup="dialog">${ic("star")}${tr("Smart task")}</button>
  ${iconBtn("filter", tr("Filter tasks"), "tune", `aria-pressed="${filtered}"`)}</div>
  ${S.starter ? `<div class="starter">${tr("Starter plan")}<button data-do="keep">${tr("Keep")}</button><button data-do="remove">${tr("Clear examples")}</button></div>` : ""}
  ${filtered ? `<button class="chip reset" data-do="reset">${filter == "all" ? tr("All categories") : CATS[filter][0]}${hideDone ? tr(" · Incomplete") : ""} ${ic("close")}</button>` : ""}
@@ -358,6 +393,7 @@ function weekFocusButton() {
 function setWeekFocus(enabled, restore=true) {
   if (enabled && (!dataAvailable() || view!=="month" || mv!=="week")) return;
   if (weekFocus===enabled) return;
+  clearWeekResize();
   const scroll=document.querySelector(".week-scroll");
   const position=scroll ? {x:scroll.scrollLeft,y:scroll.scrollTop} : null;
   if (enabled) weekPageScroll=window.scrollY;
@@ -376,15 +412,61 @@ function setWeekFocus(enabled, restore=true) {
 }
 document.addEventListener("keydown",e=>{
   // Escape first belongs to task/search dialogs and native ongoing drags.
-  if(e.key!=="Escape" || !weekFocus || weekDrag || document.querySelector("dialog[open], .pt.dragging")) return;
+  if(e.key!=="Escape") return;
+  if(weekResize) {
+    e.preventDefault();
+    clearWeekResize();
+    return;
+  }
+  if(!weekFocus || weekDrag || document.querySelector("dialog[open], .pt.dragging")) return;
   e.preventDefault();
   setWeekFocus(false);
 });
+// True schedule conflicts use actual end times, not visual minimum card heights.
+function weekHasConflict(tasks, start, end, exclude) {
+  return start<end && tasks.some(t=>t.id!==exclude && t.s && t.e && t.s<t.e && start<mn(t.e) && mn(t.s)<end);
+}
+function attachTaskConflictWarning(from,id) {
+  const date=$("date"), start=$("es"), end=$("ee");
+  if(!date||!start||!end) return;
+  const fields=end.closest(".fields"), form=fields?.closest("form");
+  if(!fields||!form) return;
+  const warning=document.createElement("p");
+  warning.className="task-conflict-warning";
+  warning.setAttribute("role","status");
+  warning.hidden=true;
+  const icon=document.createElement("span");
+  icon.setAttribute("aria-hidden","true");
+  icon.innerHTML=ic("conflict");
+  const message=document.createElement("span");
+  warning.append(icon,message);
+  fields.after(warning);
+  const update=()=>{
+    if(!warning.isConnected) return;
+    const k=date.value,s=start.value,e=end.value||(s?hm(Math.min(1439,mn(s)+60)):"");
+    const conflict=validDate(k)&&s&&e&&s<e&&weekHasConflict(previewTasks(k),mn(s),mn(e),k===from&&id!=null?Number(id):undefined);
+    warning.hidden=!conflict;
+    message.textContent=conflict?tr("This time overlaps another task. You can still save."):"";
+  };
+  for(const input of [date,start,end]) {
+    input.addEventListener("input",update);
+    input.addEventListener("change",update);
+  }
+  form.addEventListener("click",e=>{
+    if(e.target.closest?.('[data-do="untimed"]')) setTimeout(update,0);
+  });
+  update();
+}
 // The weekly calendar uses one physical time scale across all seven columns.
 function weekLayout(tasks) {
   const items = tasks.filter(t=>t.s && t.e && t.s<t.e)
     .map(t=>({t,s:mn(t.s),e:mn(t.e),lane:0,lanes:1}))
     .sort((a,b)=>a.s-b.s || b.e-a.e);
+  let priorEnd=-1;
+  items.forEach((x,i)=>{
+    x.conflict=priorEnd>x.s || (items[i+1]?.s??Infinity)<x.e;
+    priorEnd=Math.max(priorEnd,x.e);
+  });
   let group=[], end=-1;
   const flush=()=>{
     const occupied=[];
@@ -414,18 +496,19 @@ function weekTimeline() {
     duration=timed.reduce((sum,t)=>sum+mn(t.e)-mn(t.s),0);
   const add=k=>`<div class="boardAdd"><input class="bin" maxlength="140" data-c="${k}" placeholder="${tr("Add task")}" aria-label="${tr("Add task to")} ${k}" autocomplete="off"><button data-do="boardAdd" data-c="${k}" aria-label="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`;
   const heads=dates.map((k,i)=>`<div class="week-head ${k===TODAY?"now":""}"><button class="week-date" data-a="go" data-k="${k}" ${k===TODAY?'aria-current="date"':""} aria-label="${tr("Open")} ${k}"><span>${DOW[i].slice(0,3)}</span><b>${parse(k).getDate()}</b></button><small>${lists[i].filter(t=>t.s&&t.e).length ? fd(lists[i].reduce((sum,t)=>sum+(t.s&&t.e?mn(t.e)-mn(t.s):0),0)) : "—"}</small><button class="week-plus" data-do="weekNew" data-c="${k}" data-m="540" aria-label="${tr("Add task to")} ${k}" title="${tr("Add task to")} ${k}">${ic("plus")}</button></div>`).join("");
-  const untimed=dates.map((k,i)=>`<section class="week-untimed dcol ${k===TODAY?"now":""}" data-c="${k}" aria-label="${tr("Anytime")} ${k}">${add(k)}<div class="dl">${lists[i].filter(t=>!t.s || !t.e).map(t=>boardTask(t,k,shift(k,-1),shift(k,1))).join("")}</div></section>`).join("");
+  const untimed=dates.map((k,i)=>`<section class="week-untimed dcol ${k===TODAY?"now":""}" data-c="${k}" aria-label="${tr("Anytime")} ${k}">${add(k)}<div class="dl">${lists[i].filter(t=>!t.s || !t.e).map(t=>boardTask(t,k)).join("")}</div></section>`).join("");
   const labels=Array.from({length:24},(_,h)=>`<div>${hm(h*60)}</div>`).join("");
   const lanes=dates.map((k,i)=>{
     const slots=Array.from({length:24},(_,h)=>`<button type="button" class="week-slot" tabindex="-1" data-do="weekNew" data-c="${k}" data-m="${h*60}" aria-label="${tr("Add task at")} ${k}, ${hm(h*60)}"><span aria-hidden="true">+${hm(h*60)}</span></button>`).join("");
     const blocks=weekLayout(lists[i]).map(x=>{
       const t=x.t, short=x.e-x.s<44 || (x.lanes>1 && x.e-x.s<60), key=`data-c="${k}" data-i="${t.id}"`, title=esc(t.t);
-      return `<article class="week-block k${t.c} ${t.d?"dn":""} ${short?"compact":""}" draggable="true" ${key} style="top:${x.s/14.4}%;height:${(x.e-x.s)/14.4}%;left:calc(${100*x.lane/x.lanes}% + 3px);width:calc(${100/x.lanes}% - 6px)"><button class="ck" data-a="bt" ${key} aria-pressed="${!!t.d}" aria-label="${tr("Toggle")} ${title}">${t.d?CK:""}</button><button class="week-block-edit" type="button" data-do="weekEdit" data-c="${k}" data-id="${t.id}" title="${title} · ${t.s}–${t.e}" aria-label="${tr("Edit task")}: ${title}, ${k}, ${t.s}–${t.e}"><strong>${title}</strong><small>${x.lanes>1?t.s:t.s+"–"+t.e}</small></button></article>`;
+      const warning=x.conflict?" · "+tr("Time conflict"):"";
+      return `<article class="week-block k${t.c} ${t.d?"dn":""} ${short?"compact":""} ${x.conflict?"conflict":""}" draggable="true" ${key} style="top:${x.s/14.4}%;height:${(x.e-x.s)/14.4}%;left:calc(${100*x.lane/x.lanes}% + 3px);width:calc(${100/x.lanes}% - 6px)"><button class="ck" data-a="bt" ${key} aria-pressed="${!!t.d}" aria-label="${tr("Toggle")} ${title}">${t.d?CK:""}</button><button class="week-block-edit" type="button" data-do="weekEdit" data-c="${k}" data-id="${t.id}" title="${title} · ${t.s}–${t.e}${warning}" aria-label="${tr("Edit task")}: ${title}, ${k}, ${t.s}–${t.e}${warning}${taskExtrasLabel(t)}"><strong><span class="week-conflict-mark" aria-hidden="true">${ic("conflict")}</span>${title}${taskExtras(t)}</strong><small>${x.lanes>1?t.s:t.s+"–"+t.e}</small></button><button type="button" class="week-resize-handle" ${key} aria-label="${tr("Resize end time")}: ${title}, ${t.e}. ${tr("Drag or use Up and Down arrows.")}" title="${tr("Resize end time")}"></button></article>`;
     }).join("");
     const marker=k===TODAY?`<div class="week-now" aria-hidden="true" style="top:${nowM()/14.4}%"><span>${hm(nowM())}</span></div>`:"";
     return `<div class="week-lane ${k===TODAY?"now":""}" data-week-date="${k}">${slots}${blocks}${marker}<div class="week-drop-preview" hidden></div></div>`;
   }).join("");
-  const backlog = S.inbox?.length ? `<section class="dcol backlog" data-c="inbox"><h2>${tr("Backlog (")}${S.inbox.length})</h2>${add("inbox")}<div class="dl">${S.inbox.map(t=>boardTask(t,"inbox",null,W)).join("")}</div></section>` : "";
+  const backlog = S.inbox?.length ? `<section class="dcol backlog" data-c="inbox"><h2>${tr("Backlog (")}${S.inbox.length})</h2>${add("inbox")}<div class="dl">${S.inbox.map(t=>boardTask(t,"inbox",W)).join("")}</div></section>` : "";
   return `<section class="week-card card">
     <div class="week-summary"><div><h2>${tr("Time blocks")}</h2><p>${tr("Plan your week hour by hour")}</p></div><div class="week-count"><span><b>${fd(duration)}</b> ${tr("planned")}</span><span><b>${done}/${total}</b> ${tr("done")}</span></div><span class="week-scroll-hint">${tr("Swipe sideways to see the entire week")} ↔</span></div>
     <div class="week-scroll" data-week="${W}" role="region" aria-label="${tr("Weekly planner")}" tabindex="0">
@@ -433,7 +516,7 @@ function weekTimeline() {
       <div class="week-axis week-any">${tr("Anytime")}</div>${untimed}
       <div class="week-axis week-hours" aria-hidden="true">${labels}</div>${lanes}</div>
     </div>
-    <div class="week-footer"><div class="week-legend">${CATS.map(([label],i)=>`<span class="k${i}"><i class="kd"></i>${label}</span>`).join("")}</div><span>${tr("Click a time to add a task. Drag to reschedule, or edit to change its time.")}</span></div>
+    <div class="week-footer"><div class="week-legend">${CATS.map(([label],i)=>`<span class="k${i}"><i class="kd"></i>${label}</span>`).join("")}<span class="week-conflict-legend">${ic("conflict")}${tr("Time conflict")}</span></div><span>${tr("Click to add. Drag to move, pull the bottom edge to resize.")}</span></div>
   </section>${backlog}`;
 }
 function initWeekTimeline(position) {
@@ -463,6 +546,7 @@ function weekDropTime(e,lane,duration,offset) {
 document.addEventListener("dragstart",e=>{
   const block=e.target.closest?.(".week-block");
   if(!block||!dataAvailable()) return;
+  if(weekResize || e.target.closest?.(".week-resize-handle")) { e.preventDefault(); return; }
   const {c,i}=block.dataset,t=S.tasks[c]?.find(t=>t.id==i);
   if(!t?.s||!t.e) return;
   const lane=block.closest(".week-lane"),box=lane.getBoundingClientRect();
@@ -516,3 +600,153 @@ document.addEventListener("drop",e=>{
   t.s=s;t.e=end;delete t.sample;
   save();render();toast(tr("Task rescheduled"),snap);
 });
+
+// A resize is UI-only until released. It updates one occurrence and never rewrites its recurrence.
+let weekResize=null, weekResizeClickGuard=null;
+function weekEndOnGrid(start, raw) {
+  // The existing timed-task format ends at 23:59, not 24:00.
+  const minimum=Math.min(1439,Math.ceil((start+15)/15)*15);
+  return Math.max(minimum,Math.min(1439,Math.round(raw/15)*15));
+}
+function weekProposedEnd(state,raw) {
+  const end=weekEndOnGrid(state.start,raw);
+  // A pre-existing sub-15-minute block may be expanded, but shrinking it must not expand it.
+  return raw<state.end && end>state.end ? state.end : end;
+}
+function clearWeekResize(release=true) {
+  const state=weekResize;
+  if(!state) return;
+  weekResize=null;
+  cancelAnimationFrame(state.frame);
+  const {block,handle,pointer}=state;
+  if(state.moved) weekResizeClickGuard={c:state.c,i:state.i,until:performance.now()+350};
+  block.style.height=state.height;
+  block.draggable=true;
+  block.classList.remove("week-resizing");
+  block.classList.toggle("conflict",state.conflict);
+  delete block.dataset.resizeLabel;
+  if(release && handle.hasPointerCapture?.(pointer)) handle.releasePointerCapture(pointer);
+}
+function weekResizeSource(handle) {
+  const block=handle.closest(".week-block"), lane=block?.closest(".week-lane");
+  if(!block||!lane||!dataAvailable()||view!=="month"||mv!=="week") return null;
+  const {c,i}=block.dataset,t=S.tasks[c]?.find(t=>String(t.id)===i);
+  if(!t?.s||!t.e||t.s>=t.e) return null;
+  return {block,lane,c,i,t,start:mn(t.s),end:mn(t.e),epoch:profileEpoch,handle};
+}
+function weekResizeCurrent(state) {
+  return state.epoch===profileEpoch && dataAvailable() && view==="month" && mv==="week" &&
+    S.tasks[state.c]?.find(t=>String(t.id)===state.i)===state.t &&
+    mn(state.t.s||"")===state.start && mn(state.t.e||"")===state.end;
+}
+function commitWeekResize(state,end) {
+  if(!weekResizeCurrent(state)||end===state.end||end<=state.start||end>1439) return;
+  const snap=JSON.stringify(S);
+  state.t.e=hm(end);
+  delete state.t.sample;
+  save();
+  render();
+  toast(tr("Task duration updated"),snap);
+  document.querySelector(`.week-resize-handle[data-c="${state.c}"][data-i="${state.i}"]`)?.focus({preventScroll:true});
+}
+function weekPointerMinute(lane,y) {
+  const rect=lane.getBoundingClientRect();
+  return (y-rect.top)/rect.height*1440;
+}
+function paintWeekResize(state) {
+  const raw=weekPointerMinute(state.lane,state.y)-state.offset;
+  if(!Number.isFinite(raw)) return;
+  state.next=weekProposedEnd(state,raw);
+  state.block.style.height=(state.next-state.start)/14.4+"%";
+  state.block.dataset.resizeLabel=hm(state.start)+"–"+hm(state.next);
+  state.block.classList.toggle("conflict",weekHasConflict(S.tasks[state.c]||[],state.start,state.next,state.t.id));
+}
+function weekResizeFrame() {
+  const state=weekResize;
+  if(!state) return;
+  state.frame=0;
+  if(!state.block.isConnected||!weekResizeCurrent(state)) {clearWeekResize();return;}
+  if(!state.moved) return;
+  const scroll=state.lane.closest(".week-scroll"), rect=scroll.getBoundingClientRect();
+  // Sticky labels still permit scrolling when a held pointer reaches an edge.
+  const threshold=42, top=rect.top+62;
+  let speed=0;
+  if(state.y>rect.bottom-threshold) speed=Math.min(14,Math.max(2,(state.y-rect.bottom+threshold)/3));
+  else if(state.y<top+threshold) speed=-Math.min(14,Math.max(2,(top+threshold-state.y)/3));
+  if(speed) scroll.scrollTop+=speed;
+  paintWeekResize(state);
+  if(speed && (speed<0?scroll.scrollTop>0:scroll.scrollTop+scroll.clientHeight<scroll.scrollHeight-1))
+    state.frame=requestAnimationFrame(weekResizeFrame);
+}
+document.addEventListener("pointerdown",e=>{
+  const handle=e.target.closest?.(".week-resize-handle");
+  if(!handle||e.button!==0||!e.isPrimary||weekResize||weekDrag||document.querySelector(".pt.dragging")) return;
+  const source=weekResizeSource(handle);
+  if(!source) return;
+  if(e.pointerType==="mouse") e.preventDefault();
+  const {block,lane}=source;
+  handle.focus({preventScroll:true});
+  // Stop native drag from the draggable parent while pointer capture owns the grip.
+  block.draggable=false;
+  weekResize={...source,pointer:e.pointerId,startY:e.clientY,y:e.clientY,moved:false,next:source.end,
+    offset:weekPointerMinute(lane,e.clientY)-source.end,height:block.style.height,conflict:block.classList.contains("conflict"),frame:0};
+  block.classList.add("week-resizing");
+  try {handle.setPointerCapture(e.pointerId);} catch {}
+},true);
+document.addEventListener("pointermove",e=>{
+  const state=weekResize;
+  if(!state||state.pointer!==e.pointerId) return;
+  if(!state.block.isConnected||!weekResizeCurrent(state)) {clearWeekResize();return;}
+  if(e.pointerType==="mouse") e.preventDefault();
+  state.y=e.clientY;
+  if(Math.abs(state.y-state.startY)>=3) state.moved=true;
+  if(!state.moved) return;
+  paintWeekResize(state);
+  if(!state.frame) state.frame=requestAnimationFrame(weekResizeFrame);
+},{capture:true,passive:false});
+document.addEventListener("pointerup",e=>{
+  const state=weekResize;
+  if(!state||state.pointer!==e.pointerId) return;
+  if(e.pointerType==="mouse") e.preventDefault();
+  if(weekResizeCurrent(state)&&state.moved) {
+    state.y=e.clientY;
+    paintWeekResize(state);
+  }
+  clearWeekResize(false); // pointerup releases capture automatically.
+  const apply=()=>{
+    if(state.moved) commitWeekResize(state,state.next);
+    else if(weekResizeCurrent(state)&&!document.querySelector("dialog[open]")) {
+      openEd(state.i,null,null,state.c);
+      $("ee")?.focus({preventScroll:true});
+    }
+  };
+  // Let the browser finish the touch sequence before replacing the captured node.
+  if(e.pointerType==="touch") setTimeout(apply,0); else apply();
+},true);
+for(const event of ["pointercancel","lostpointercapture"]) document.addEventListener(event,e=>{
+  if(weekResize?.pointer===e.pointerId) clearWeekResize();
+},true);
+document.addEventListener("keydown",e=>{
+  const handle=e.target.closest?.(".week-resize-handle");
+  if(!handle||!["ArrowUp","ArrowDown"].includes(e.key)) return;
+  const state=weekResizeSource(handle);
+  if(!state) return;
+  e.preventDefault();
+  const raw=e.key==="ArrowDown"?Math.ceil((state.end+1)/15)*15:Math.floor((state.end-1)/15)*15;
+  commitWeekResize(state,weekProposedEnd(state,raw));
+});
+document.addEventListener("click",e=>{
+  const handle=e.target.closest?.(".week-resize-handle");
+  if(!handle) return;
+  e.preventDefault();
+  const guard=weekResizeClickGuard;
+  if(document.querySelector("dialog[open]") || (guard && guard.c===handle.dataset.c && guard.i===handle.dataset.i && performance.now()<guard.until)) return;
+  const state=weekResizeSource(handle);
+  if(state) {
+    openEd(state.i,null,null,state.c);
+    $("ee")?.focus({preventScroll:true});
+  }
+});
+
+window.addEventListener("blur",()=>clearWeekResize());
+window.addEventListener("resize",()=>clearWeekResize());

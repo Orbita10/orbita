@@ -218,15 +218,15 @@ function mTitle() {
     year = (d) => (orbitLanguage === "en" ? ", " : " ") + d.getFullYear();
   return f(a) + (a.getFullYear() !== b.getFullYear() ? year(a) : "") + " – " + f(b) + year(b);
 }
-function boardTask(t, k, prev, next) {
+function boardTask(t, k, next) {
   const a = `data-c="${k}" data-i="${t.id}"`;
   const move = (date, label, arrow) => date
     ? `<button data-a="bm" ${a} data-to="${date}" aria-label="${label}" title="${tr("Move to")} ${date}">${arrow}</button>` : "";
   return `<div class="pt k${t.c} ${t.d ? "dn" : ""}" draggable="true" ${a}>
     <button class="ck" data-a="bt" ${a} aria-label="${tr("Complete")} ${esc(t.t)}" aria-pressed="${!!t.d}">${t.d ? CK : ""}</button>
-    ${validDate(k) ? `<button type="button" class="pn week-untimed-edit" data-do="weekEdit" data-c="${k}" data-id="${t.id}">${esc(t.t)}</button>` : `<span class="pn">${esc(t.t)}</span>`}
+    ${validDate(k) ? `<button type="button" class="pn week-untimed-edit" data-do="weekEdit" data-c="${k}" data-id="${t.id}">${esc(t.t)}${taskExtras(t)}</button>` : `<span class="pn">${esc(t.t)}${taskExtras(t)}</span>`}
     <small><i class="kd"></i>${CATS[t.c][0]}${t.s ? `<time>${t.s}</time>` : ""}</small>
-    <span class="pm">${move(prev,tr("Move earlier"),CL)}${move(next,tr("Move later"),CR)}
+    <span class="pm">${k==="inbox"?move(next,tr("Move later"),CR):""}
     <button data-a="bx" ${a} aria-label="${tr("Delete")} ${esc(t.t)}" title="${tr("Delete")}">${XI}</button></span>
   </div>`;
 }
@@ -402,6 +402,7 @@ function resetProfileUI() {
   stopAppearanceMotion();
   renderedMotionContext = "";
   clearWeekDrag();
+  clearWeekResize();
   setWeekFocus(false,false);
   const dialog = $("modal");
   if (dialog.open) dialog.close();
@@ -429,6 +430,7 @@ function resetProfileUI() {
   window.scrollTo(0,0);
 }
 function render() {
+  clearWeekResize();
   if (!dataAvailable()) view = "profile";
   if (weekFocus && (view!=="month" || mv!=="week")) setWeekFocus(false,false);
   const motionContext = profileEpoch+":"+view+":"+(view==="today" ? day : view==="month" && mv==="week" ? "week:"+WS() : "");
@@ -455,6 +457,7 @@ function render() {
   A.dataset.v = view;
   A.innerHTML =
     '<div class="pg">' +
+    (view !== "theme" ? languageShortcut("mobile") : "") +
     (view == "today"
       ? vToday()
       : view == "month"
@@ -715,7 +718,7 @@ document.addEventListener("click", (e) => {
     S.hab[k] ? delete S.hab[k] : (S.hab[k] = 1);
   } else if (a == "gt") {
     const g = (S.goals || []).find((x) => x.id == D.g);
-    if (g) {
+    if (g && !linkedGoalStats().has(g.id)) {
       g.d = !g.d;
       if (g.d) {
         g.prev = g.p;
@@ -725,6 +728,8 @@ document.addEventListener("click", (e) => {
   } else if (a == "gx") {
     const sn = JSON.stringify(S);
     S.goals = (S.goals || []).filter((x) => x.id != D.g);
+    for (const list of [...Object.values(S.tasks), S.inbox || []])
+      for (const t of list) if (String(t.goalId) === D.g) delete t.goalId;
     toast(tr("Goal deleted"), sn);
   } else if (a == "tv") {
     tvp = TVI[tv];
@@ -1001,7 +1006,7 @@ function ensure(k) {
     if (k < r.start || (S.skip || {})[r.id + "|" + k] || L.some((t) => t.rid == r.id)) return;
     if (r.r == "w" && dw > 4) return;
     if (r.r == "wk" && dw != r.dow) return;
-    L.push({ id: S.id++, t: r.t, c: r.c, d: false, rid: r.id, ...(r.s ? { s: r.s, e: r.e } : {}) });
+    L.push({ id: S.id++, t: r.t, c: r.c, d: false, rid: r.id, ...(r.s ? { s: r.s, e: r.e } : {}), ...(r.steps?.length ? { steps: taskStepReset(r.steps) } : {}) });
   });
 }
 function streakN() {
@@ -1411,17 +1416,17 @@ function goalCard(g) {
       </svg>
       <b>${g.p}%</b>
     </div>
-    <input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="${tr("Progress,")} ${esc(g.t)}" aria-valuetext="${g.p}%">
+    ${g.linked ? `<div class="goal-linked-meter" role="progressbar" aria-label="${tr("Linked task progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.p}"><span><b>${g.linked.done}/${g.linked.total}</b> ${tr("linked tasks completed")}</span><span class="goal-auto-label">${tr("Automatic")}</span><div class="goal-linked-track"><i style="width:${g.p}%"></i></div></div>` : `<input type="range" class="gr" min="0" max="100" step="5" value="${g.p}" data-g="${g.id}" aria-label="${tr("Progress,")} ${esc(g.t)}" aria-valuetext="${g.p}%">`}
     <div class="goalFoot">
       <span>${ic("month")}${dueTxt(g)}</span>
-      <button class="goalToggle" data-a="gt" data-g="${g.id}" aria-label="${g.d ? tr("Reopen") : tr("Complete")} ${esc(g.t)}">${ic(g.d ? "habits" : "today")}${g.d ? tr("Reopen") : tr("Complete")}</button>
+      ${g.linked ? `<span class="goal-linked-hint">${tr("Complete linked tasks to advance")}</span>` : `<button class="goalToggle" data-a="gt" data-g="${g.id}" aria-label="${g.d ? tr("Reopen") : tr("Complete")} ${esc(g.t)}">${ic(g.d ? "habits" : "today")}${g.d ? tr("Reopen") : tr("Complete")}</button>`}
       <button class="icon" data-a="gx" data-g="${g.id}" title="${tr("Delete goal")}" aria-label="${tr("Delete")} ${esc(g.t)}">${XI}</button>
     </div>
   </article>`;
 }
 function goalResults(filter, query, sort) {
   const term = query.trim().toLowerCase();
-  const goals = (S.goals || []).filter(g => g.t.toLowerCase().includes(term));
+  const goals = effectiveGoals().filter(g => g.t.toLowerCase().includes(term));
   if (sort === "deadline") goals.sort((a,b) => (a.due || "z").localeCompare(b.due || "z"));
   if (sort === "progress") goals.sort((a,b) => b.p - a.p);
   const group = (complete, title) => {
@@ -1440,18 +1445,18 @@ function goalResults(filter, query, sort) {
     <button class="link" data-do="${reset ? "clearGoals" : "focusGoal"}">${reset ? tr("Show all goals") : tr("Set a new goal")} ${CR}</button></div>`;
 }
 function vGoals() {
-  const active = (S.goals || []).filter(g => !g.d),
+  const active = effectiveGoals().filter(g => !g.d),
     avg = active.length ? Math.round(active.reduce((sum,g) => sum + g.p,0) / active.length) : null,
     [y, m] = ym.split("-").map(Number);
   // Keep a draft and the current view across progress or reflection updates only.
   const query = $("goalSearch")?.value || "",
     sort = $("goalSort")?.value || "added",
-    filter = document.querySelector("[data-filter-goal][aria-pressed=true]")?.dataset.filterGoal || "all",
+    filter = document.querySelector("[data-filter-goal][aria-pressed=true]")?.dataset.filterGoal || "active",
     title = $("gi")?.value || "",
     due = $("gd")?.value || "";
   return `<div class="hd goalHead">
     <h1>${tr("Goals")}</h1>
-    <div class="switch" role="group" aria-label="${tr("Goal status")}">${[["all",tr("All")],["active",tr("Active")],["done",tr("Completed")]].map(([v,name]) =>
+    <div class="switch" role="group" aria-label="${tr("Goal status")}">${[["active",tr("Active")],["all",tr("All")],["done",tr("Completed")]].map(([v,name]) =>
       `<button data-filter-goal="${v}" aria-pressed="${filter === v}">${name}</button>`).join("")}</div>
     <label>${ic("search")}<input type="search" aria-label="${tr("Search goals")}" id="goalSearch" placeholder="${tr("Search goals")}" value="${esc(query)}"></label>
     <select id="goalSort" aria-label="${tr("Sort goals")}">${[["added",tr("Date added")],["deadline",tr("Deadline")],["progress",tr("Progress")]].map(([v,name]) =>
@@ -1463,7 +1468,7 @@ function vGoals() {
   <aside class="goal-workspace-side">
   <div class="add goalForm"><h2>${tr("New goal")}</h2><p>${tr("Choose a clear outcome, then track progress.")}</p>
     <input id="gi" maxlength="1000" value="${esc(title)}" placeholder="${tr("What’s your next goal?")}" aria-label="${tr("Goal name")}" autocomplete="off">
-    <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? MON[parse(due).getMonth()].slice(0,3)+" "+parse(due).getDate()+", "+parse(due).getFullYear() : tr("Target date")}</span></button>
+    <button type="button" id="gd" value="${due}" popovertarget="goalPicker" aria-haspopup="dialog">${ic("month")}<span>${due ? formatControlDate(due) : tr("Target date")}</span></button>
     <div id="goalPicker" popover="auto" role="dialog" aria-label="${tr("Choose target date")}"></div>
     <button class="primary mint-action" data-do="newGoal">${ic("plus")}${tr("Add goal")}</button>
   </div>
@@ -1538,7 +1543,7 @@ document.addEventListener("input", (e) => {
   const t = e.target;
   if (dataAvailable() && t.classList && t.classList.contains("gr")) {
     const g = (S.goals || []).find((x) => x.id == t.dataset.g);
-    if (g) {
+    if (g && !linkedGoalStats().has(g.id)) {
       g.p = +t.value;
       g.d = g.p == 100;
       t.setAttribute("aria-valuetext", g.p + "%");

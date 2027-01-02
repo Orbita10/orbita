@@ -425,6 +425,25 @@
   gap: 12px;
 }
 .agenda #quick [data-do="quickEditor"] { color: var(--accent-text); }
+.agenda .smart-entry-link {
+  margin: 0 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 7px 11px; gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--ambient) 46%, var(--bd));
+  background: color-mix(in srgb, var(--ambient) 10%, var(--sf));
+  color: var(--accent-text);
+  font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.agenda .smart-entry-link svg { width: 16px; height: 16px; flex: 0 0 16px; }
+.agenda .smart-entry-link:hover { background: var(--sf2); border-color: var(--accent-text); }
+.agenda .tasks > .pair > .icon:last-child { margin-left: 0; flex-shrink: 0; }
+@container (max-width: 290px) {
+  .agenda .tasks > .pair { flex-wrap: wrap; }
+  .agenda .smart-entry-link { padding-inline: 8px; }
+}
+dialog .smart-entry-original { overflow-wrap: anywhere; margin: 0 0 6px; }
+dialog .smart-entry-notice { color: var(--mu); margin: 0 0 10px; font-size: 13px; }
+@media (max-width: 760px) { .agenda .smart-entry-link { min-height: 44px; } }
 .open-day {
   padding: 48px 0;
   display: grid;
@@ -597,3 +616,20 @@
   .overview .metrics { font-size: 12px; }
   .mood-tile h2 { font-size: 16px; }
 }
+
+/* Compact task extras: only when a checklist or goal is present. */
+.task-extras { display:inline-flex!important; align-items:center; gap:6px; vertical-align:middle; flex-shrink:0; margin-inline-start:7px; color:var(--mu); font-size:11px; font-weight:600; white-space:nowrap; }
+.task-extra { display:inline-flex!important; align-items:center; gap:3px; line-height:1.2; }
+.task-extra svg { width:13px;height:13px; flex:none; }
+.task-extra-editor { margin-top:14px; border-top:1px solid var(--bd); padding-top:12px; }
+.task-extra-editor summary { cursor:pointer; color:var(--tx); font-size:13px; font-weight:650; min-height:34px; }
+.task-extra-editor[open] summary { margin-bottom:10px; }
+.task-extra-editor label { margin-bottom:5px; }
+.task-extra-note { color:var(--mu);font-size:12px;line-height:1.45;margin:6px 0 12px; }
+.step-list { display:grid; gap:7px; max-height:224px; overflow:auto; padding:2px; }
+.task-step-row { display:grid; grid-template-columns:26px minmax(0,1fr) 32px; align-items:center; gap:7px; }
+.task-step-row .step-title { min-width:0; margin:0; font-size:13px; }
+.task-step-row .step-done { width:20px; height:20px; accent-color:var(--ac); margin:0 auto; }
+.task-step-row .step-remove { color:var(--mu); height:34px; width:32px; padding:6px; }
+#addTaskStep { margin-top:8px; min-height:36px; display:inline-flex; align-items:center; gap:6px; }
+#addTaskStep svg { width:15px;height:15px; }

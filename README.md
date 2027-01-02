@@ -60,3 +60,27 @@ See [SECURITY.md](SECURITY.md) for the tested hardening, optional allowlisted Ho
 
 ## Privacy controls on Spark
 The website adds factual privacy information, personal data export and a separate confirmed cloud-plan clear. Server account deletion and App Check remain disabled by default: activating them requires deployment/registration, tested configuration and owner approval. No backend or billing changes are included in this web-only update.
+
+### Planner update: checklist and linked-goal compatibility
+
+The web planner now supports local natural-language task entry (EN/RU/UZ), weekly
+task resizing and time-conflict warnings, optional task checklists, and linked
+goal progress. Existing tasks without the optional fields remain valid and do
+not require a database migration. The existing guest key and Firestore
+`users/{uid}` document envelope (`json`, `ts`) are unchanged. Production auth,
+rules, age notice, support and billing settings are unchanged.
+
+New task fields: optional `steps` (at most 20 objects with a nonblank
+`t` of at most 140 characters and boolean `d`) and optional numeric `goalId`
+on concrete tasks only. Recurrence templates may hold unchecked steps; linked
+goals are specific to concrete occurrences. Backups use the same validator.
+Older strict clients reject these extended records; stale cloud writes cannot
+replace a newer revision. Reload the current website (close older cached tabs
+if necessary). Do **not** enable cloud sync on Android 1.1.0 preview until its
+native and bundled validators accept these optional fields and equivalent
+account-isolation and migration tests pass.
+
+Local verification: `node tools/smart-entry.cjs`,
+`node tools/auth-isolation.cjs`, and
+`CHROMIUM=/path/to/chromium python tools/release-planner-browser.py`
+(Playwright installed). Browser coverage uses synthetic guest data only.

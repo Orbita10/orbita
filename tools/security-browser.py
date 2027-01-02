@@ -133,7 +133,7 @@ with sync_playwright() as p:
             page.locator(f"[data-t={mode}]").click()
             for theme in ["classic","ocean","rose","glacier","forest","lavender"]:
                 page.locator(f"button[data-palette={theme}]").click()
-                assert page.evaluate("document.documentElement.dataset.palette") == theme
+                page.wait_for_function("theme => document.documentElement.dataset.palette === theme", arg=theme)
         for view in ["today","month","habits","goals","sleep","insights","theme","profile"]:
             page.locator(f".nv[data-v={view}]").click()
             assert page.locator("#app").inner_text().strip()

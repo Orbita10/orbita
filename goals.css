@@ -233,3 +233,9 @@
 }
 .goalHead #goalSort { width: auto; flex: 0 1 auto; min-width: 108px; }
 @media (max-width: 600px) { .goalHead #goalSort { width: 100%; min-width: 0; } }
+.goal-linked-meter { grid-column: 1/-1; display:grid; grid-template-columns:1fr auto; gap:7px; color:var(--mu); font-size:12px; }
+.goal-linked-meter b { color:var(--tx); }
+.goal-auto-label { font-size:10px; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+.goal-linked-track { grid-column:1/-1; height:5px; background:var(--bd); border-radius:10px; overflow:hidden; }
+.goal-linked-track i { display:block; height:100%; background:var(--ac); border-radius:10px; }
+.goal-linked-hint { margin-inline-start:auto; font-size:11px; color:var(--mu); }

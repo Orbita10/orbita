@@ -1,5 +1,40 @@
 // Interface strings only. Task titles, notes and all saved profile data stay unchanged.
 const translations = {
+ "Hours": ["Часы", "Soat"],
+ "Minutes": ["Минуты", "Daqiqa"],
+ "Time": ["Время", "Vaqt"],
+ "Checklist and goal": ["Чек-лист и цель", "Ro‘yxat va maqsad"],
+ "Linked goal": ["Связанная цель", "Bog‘langan maqsad"],
+ "No linked goal": ["Без связанной цели", "Maqsad bog‘lanmagan"],
+ "Goal progress follows completed linked tasks. A repeating task links only this occurrence.": ["Прогресс цели зависит от выполненных связанных задач. Для повторяющейся задачи связь относится только к этому повтору.", "Maqsad taraqqiyoti bog‘langan bajarilgan vazifalarga bog‘liq. Takroriy vazifa faqat shu takror uchun bog‘lanadi."],
+ "Subtask completed": ["Подзадача выполнена", "Kichik vazifa bajarildi"],
+ "Subtask name": ["Название подзадачи", "Kichik vazifa nomi"],
+ "Remove subtask": ["Удалить подзадачу", "Kichik vazifani o‘chirish"],
+ "Add subtask": ["Добавить подзадачу", "Kichik vazifa qo‘shish"],
+ "Check off steps here and save. The task itself is completed separately.": ["Отметьте подзадачи здесь и сохраните. Основная задача завершается отдельно.", "Kichik vazifalarni belgilang va saqlang. Asosiy vazifa alohida bajariladi."],
+ "Checklist progress": ["Прогресс чек-листа", "Ro‘yxat taraqqiyoti"],
+ "Linked task progress": ["Прогресс связанных задач", "Bog‘langan vazifalar taraqqiyoti"],
+ "linked tasks completed": ["связ. задач выполнено", "bog‘langan vazifa bajarildi"],
+ "Automatic": ["Автоматически", "Avtomatik"],
+ "Complete linked tasks to advance": ["Выполняйте связанные задачи", "Bog‘langan vazifalarni bajaring"],
+ "I checked the date and time": ["Я проверил дату и время", "Sana va vaqtni tekshirdim"],
+ "Smart task": ["Умная задача", "Aqlli vazifa"],
+ "Describe your task": ["Опишите задачу", "Vazifani tasvirlang"],
+ "Tomorrow 16:00–17:00 chess": ["Завтра с 16:00 до 17:00 шахматы", "Ertaga 16:00 dan 17:00 gacha shaxmat"],
+ "Understands common dates and times in English, Russian and Uzbek. Works offline.": ["Понимает распространённые даты и время на русском, английском и узбекском. Работает офлайн.", "Ingliz, rus va o‘zbek tillaridagi odatiy sana va vaqtlarni tushunadi. Oflayn ishlaydi."],
+ "Review task": ["Проверить задачу", "Vazifani tekshirish"],
+ "Review smart task": ["Проверьте умную задачу", "Aqlli vazifani tekshiring"],
+ "Original entry": ["Исходная фраза", "Asl ibora"],
+ "Some date or time details are unclear. Check and correct them before adding.": ["Некоторые детали даты или времени неясны. Проверьте и исправьте их перед добавлением.", "Sana yoki vaqtning ayrim tafsilotlari noaniq. Qo‘shishdan oldin tekshirib, to‘g‘rilang."],
+ "Check the details, then add the task.": ["Проверьте детали, затем добавьте задачу.", "Tafsilotlarni tekshiring, so‘ng vazifani qo‘shing."],
+ "A one-hour end time is suggested.": ["Предложена длительность в один час.", "Bir soatlik davomiylik taklif etildi."],
+ "Time conflict": ["Пересечение по времени", "Vaqt to‘qnashuvi"],
+ "This time overlaps another task. You can still save.": ["В это время уже есть другая задача. Вы можете сохранить обе.", "Bu vaqt boshqa vazifa bilan ustma-ust tushadi. Baribir saqlashingiz mumkin."],
+ "Resize end time": ["Изменить время окончания", "Tugash vaqtini o‘zgartirish"],
+ "Drag or use Up and Down arrows.": ["Перетащите край или используйте стрелки вверх и вниз.", "Pastki chetni suring yoki yuqoriga/pastga strelkalaridan foydalaning."],
+ "Task duration updated": ["Длительность задачи изменена", "Vazifa davomiyligi yangilandi"],
+ "Click to add. Drag to move, pull the bottom edge to resize.": ["Нажмите, чтобы добавить. Перетащите задачу или потяните нижний край.", "Qo‘shish uchun bosing. Ko‘chirish uchun suring, davomiylikni o‘zgartirish uchun pastki chetni torting."],
+
  "Day marker style":["Форма отметок","Kun belgisi shakli"],
  "Circles":["Круги","Doiralar"],
  "Squares":["Квадраты","Kvadratlar"],
@@ -1859,17 +1894,23 @@ function applyLanguage() {
   if (warning) warning.textContent = tr("Storage unavailable. Export a backup in Settings before closing this page.");
   document.getElementById("side")?.setAttribute("aria-label", tr("Main"));
 }
+function languageShortcut(surface) {
+  const langs = [["en","English"],["ru","Русский"],["uz","O‘zbekcha"]];
+  return '<div class="language-shortcut language-'+surface+'" role="group" aria-label="'+tr("Language")+'"><span class="language-caption">'+ic("globe")+tr("Language")+'</span><div class="language-choices">'+langs.map(([id,name])=>'<button type="button" data-language="'+id+'" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(orbitLanguage===id)+'">'+id.toUpperCase()+'</button>').join("")+'</div></div>';
+}
 function languagePicker() {
   return '<section class="card"><h2>'+tr("Language")+'</h2><p>'+tr("Choose your interface language")+'</p><div class="stp">'+[["en","English"],["ru","Русский"],["uz","O‘zbekcha"]].map(([id,name])=>'<button class="chip" data-language="'+id+'" aria-pressed="'+(id===orbitLanguage)+'">'+name+'</button>').join("")+'</div></section>';
 }
 document.addEventListener("click", e => {
   const button = e.target.closest("[data-language]");
   if (!button || !["en","ru","uz"].includes(button.dataset.language) || button.dataset.language===orbitLanguage) return;
+  const surface = button.closest?.(".language-shortcut")?.classList?.contains("language-mobile") ? ".language-mobile" : button.closest?.(".language-shortcut") ? ".language-desktop" : ".settings";
   orbitLanguage = button.dataset.language;
   try { localStorage.setItem("orbit-language",orbitLanguage); } catch {}
   // Reloading would lose an unsaved signed-in edit. Update the fixed arrays and re-render instead.
   refreshLanguageLabels();
   applyLanguage();
   render();
+  document.querySelector(surface+' [data-language="'+orbitLanguage+'"]')?.focus({preventScroll:true});
 });
 document.addEventListener("DOMContentLoaded", applyLanguage);

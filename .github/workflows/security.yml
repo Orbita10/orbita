@@ -20,5 +20,6 @@ jobs:
           node tools/theme-prefs.cjs
           node tools/i18n.cjs
           node tools/planet.cjs
+          node tools/smart-entry.cjs
       - name: Build allowlisted static artifact
         run: node tools/build-hosting.cjs

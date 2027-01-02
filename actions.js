@@ -11,8 +11,10 @@ function form(title, fields, submit, handler, left = "") {
     e.preventDefault();
     handler?.();
   };
+  enhanceFormControls(modal);
   if (!modal.open) modal.showModal();
-  (modal.querySelector("input:not([type=hidden]),select") || $("modalTitle")).focus();
+  const first = modal.querySelector("input:not([type=hidden]),select");
+  (first?.closest(".control-shell")?.querySelector(".control-trigger") || first || $("modalTitle")).focus();
 }
 function finish(msg, snap) {
   modal.close();
@@ -26,22 +28,221 @@ function stopRepeat(rid, k) {
     if (date > k) S.tasks[date] = list.filter((x) => x.rid !== rid || x.d);
   }
 }
-function openEd(id, start, draftInput, from = day) {
+// Optional task extras. Editable only in the current profile's existing dialog.
+function stepEditorRow(step = { t: "", d: false }) {
+  return `<div class="task-step-row"><input type="checkbox" class="step-done" aria-label="${tr("Subtask completed")}" ${step.d ? "checked" : ""}><input type="text" class="step-title" maxlength="140" aria-label="${tr("Subtask name")}" placeholder="${tr("Subtask name")}" value="${esc(step.t)}"><button type="button" class="icon step-remove" aria-label="${tr("Remove subtask")}">${XI}</button></div>`;
+}
+function taskExtraFields(t) {
+  const goals = S.goals || [], steps = t?.steps || [];
+  return `<details class="task-extra-editor" ${steps.length || t?.goalId != null ? "open" : ""}>
+    <summary>${tr("Checklist and goal")}</summary>
+    <label>${tr("Linked goal")}<select id="taskGoal"><option value="">${tr("No linked goal")}</option>${goals.map(g=>`<option value="${g.id}" ${g.id===t?.goalId?"selected":""}>${esc(g.t)}</option>`).join("")}</select></label>
+    <p class="task-extra-note">${tr("Goal progress follows completed linked tasks. A repeating task links only this occurrence.")}</p>
+    <div id="taskSteps" class="step-list">${steps.map(stepEditorRow).join("")}</div>
+    <button class="chip" type="button" id="addTaskStep">${ic("plus")}${tr("Add subtask")}</button>
+    <p class="task-extra-note">${tr("Check off steps here and save. The task itself is completed separately.")}</p>
+  </details>`;
+}
+function readTaskExtras() {
+  const steps = Array.from(modal.querySelectorAll(".task-step-row"), row => ({
+    t: row.querySelector(".step-title").value.trim(), d: row.querySelector(".step-done").checked
+  })).filter(step=>step.t);
+  const chosen = $("taskGoal").value;
+  const goalId = chosen === "" ? undefined : (S.goals || []).find(g=>String(g.id)===chosen)?.id;
+  return { steps: steps.length ? steps : undefined, goalId };
+}
+function bindTaskExtras() {
+  const list = $("taskSteps"), add = $("addTaskStep");
+  const refresh = () => { add.disabled = list.children.length >= 20; };
+  add.onclick = () => {
+    if (list.children.length >= 20) return;
+    list.insertAdjacentHTML("beforeend", stepEditorRow());
+    list.lastElementChild.querySelector(".step-title").focus();
+    refresh();
+  };
+  list.onclick = e => {
+    const b = e.target.closest(".step-remove");
+    if (!b) return;
+    b.closest(".task-step-row").remove(); refresh(); add.focus();
+  };
+  refresh();
+}
+// A local, deterministic convenience parser. Nothing is sent to a service.
+// Recognize whole date/time phrases only; every scheduled task is reviewed before saving.
+function parseSmartTask(text, today, selected) {
+  const original = text.trim();
+  let remaining = original.replace(/[’‘ʻʼ`]/g, "'"), dates = [], times = [];
+  const take = (list, pattern, convert) => {
+    const re = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${pattern})(?![\p{L}\p{N}])`, "giu");
+    for (const m of [...remaining.matchAll(re)]) {
+      const result = convert(m);
+      if (result === undefined) continue;
+      list.push({ ...result, from: m.index, to: m.index + m[0].length });
+      remaining = remaining.slice(0, m.index) + " ".repeat(m[0].length) + remaining.slice(m.index + m[0].length);
+    }
+  };
+  const dateResult = date => ({ value: validDate(date) ? date : null });
+  const ymd = (y, m, d) => String(y).padStart(4, "0") + "-" + pad(+m) + "-" + pad(+d);
+  const exactDate = (y, m, d) => dateResult(ymd(y, m, d));
+  const lead = String.raw`(?:(?:on|на|в|к)\s+)?`;
+  // Numeric dates are unambiguous in ISO or day.month.year form; a slash date
+  // is accepted only where the component over 12 disambiguates it.
+  take(dates, lead + String.raw`(\d{4})-(\d{1,2})-(\d{1,2})`, m => exactDate(m[1], m[2], m[3]));
+  take(dates, lead + String.raw`(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})`, m =>
+    m[3].length === 4 ? exactDate(m[3], m[2], m[1]) : { value: null });
+  take(dates, lead + String.raw`(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?`, m =>
+    !m[3] || m[3].length !== 4 || (+m[1] <= 12) === (+m[2] <= 12)
+      ? { value: null } : +m[1] > 12 ? exactDate(m[3], m[2], m[1]) : exactDate(m[3], m[1], m[2]));
+  const months = [
+    "january|jan|январь|января|yanvar", "february|feb|февраль|февраля|fevral",
+    "march|mar|март|марта|mart", "april|apr|апрель|апреля|aprel", "may|май|мая|may",
+    "june|jun|июнь|июня|iyun", "july|jul|июль|июля|iyul", "august|aug|август|августа|avgust",
+    "september|sept|sep|сентябрь|сентября|sentabr|sentyabr", "october|oct|октябрь|октября|oktabr|oktyabr",
+    "november|nov|ноябрь|ноября|noyabr", "december|dec|декабрь|декабря|dekabr",
+  ];
+  const monthNumber = name => months.findIndex(list => list.split("|").includes(name.toLowerCase())) + 1;
+  const namedDate = (month, d, year) => {
+    const nowYear = +today.slice(0, 4), number = monthNumber(month);
+    let result = exactDate(year || nowYear, number, d);
+    if (!year && result.value && result.value < today) result = exactDate(nowYear + 1, number, d);
+    return result;
+  };
+  take(dates, String.raw`(?:on|на|в)\s+(\d{1,2})\.(\d{1,2})`, m => {
+    const year = +today.slice(0,4);
+    let result = exactDate(year,m[2],m[1]);
+    if (result.value && result.value < today) result = exactDate(year+1,m[2],m[1]);
+    return result;
+  });
+  const monthPattern = "(" + months.join("|") + ")";
+  take(dates, lead + String.raw`(\d{1,2})(?:\s+|-)` + monthPattern + String.raw`(?:\s*,?\s*(\d{4}))?`, m => namedDate(m[2], m[1], m[3]));
+  take(dates, lead + monthPattern + String.raw`\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{4}))?`, m => namedDate(m[1], m[2], m[3]));
+  const offsets = [
+    [String.raw`(?:the\s+)?day\s+after\s+tomorrow|послезавтра|indinga|ertadan\s+keyin`, 2],
+    ["tomorrow|завтра|ertaga", 1], ["today|сегодня|bugun", 0],
+    ["yesterday|вчера|kecha", -1],
+  ];
+  for (const [pattern, n] of offsets) take(dates, "(?:" + pattern + ")", () => dateResult(shift(today, n)));
+  take(dates, String.raw`in\s+(\d{1,3})\s+days?|через\s+(\d{1,3})\s+(?:день|дня|дней)|(\d{1,3})\s+kundan\s+keyin`,
+    m => dateResult(shift(today, +(m[1] || m[2] || m[3]))));
+  take(dates, String.raw`in\s+(\d{1,3})\s+weeks?|через\s+(\d{1,3})\s+недел(?:ю|и|ь)|(\d{1,3})\s+haftadan\s+keyin`,
+    m => dateResult(shift(today, 7 * +(m[1] || m[2] || m[3]))));
+  take(dates, "in a week|через неделю|bir haftadan keyin", () => dateResult(shift(today, 7)));
+  const weekdays = [
+    "sunday|sun|воскресенье|воскресенья|yakshanba",
+    "monday|mon|понедельник|понедельника|dushanba",
+    "tuesday|tue|вторник|вторника|seshanba",
+    "wednesday|wed|среда|среду|среды|chorshanba",
+    "thursday|thu|четверг|четверга|payshanba",
+    "friday|fri|пятница|пятницу|пятницы|juma",
+    "saturday|sat|суббота|субботу|субботы|shanba",
+  ];
+  const weekdayPattern = String.raw`(?:(?:on|в|во|на)\s+)?(?:(next|следующ(?:ий|ую|ее|ая|ем|ей)|keyingi)\s+)?(` +
+    weekdays.join("|") + String.raw`)(?:\s+kuni)?`;
+  take(dates, weekdayPattern, m => {
+    const target = weekdays.findIndex(list => list.split("|").includes(m[2].toLowerCase()));
+    let diff = (target - parse(today).getDay() + 7) % 7;
+    if (m[1] && !diff) diff = 7;
+    return dateResult(shift(today, diff));
+  });
+
+  const clock = String.raw`(\d{1,2}(?::\d{1,2})?(?:\s*(?:a\.?m\.?|p\.?m\.?))?)`;
+  const parts = String.raw`morning|afternoon|evening|night|утром|утра|днём|днем|дня|вечером|вечера|ночью|ночи|ertalab|tushdan\s+keyin|kechqurun|tunda`;
+  const periodFor = str => !str ? "" : /morning|утр|ertalab/i.test(str) ? "am" :
+    /afternoon|evening|дн[еёя]|вечер|tushdan|kechqurun/i.test(str) ? "pm" : "night";
+  const timeValue = (raw, period = "") => {
+    const m = raw.match(/^(\d{1,2})(?::(\d{1,2}))?\s*([ap])?\.?m?\.?$/i);
+    if (!m) return { value: null };
+    let h = +m[1], minute = +(m[2] || 0);
+    if (h > 23 || minute > 59 || (m[2] && m[2].length !== 2)) return { value: null };
+    const mer = m[3]?.toLowerCase();
+    if (mer) {
+      if (h < 1 || h > 12 || (period === "am" && mer !== "a") || (period === "pm" && mer !== "p")) return { value: null };
+      h = h % 12 + (mer === "p" ? 12 : 0);
+    } else if (period === "pm" && h > 0 && h < 12) h += 12;
+    else if (period === "am" && h >= 12) return { value: null };
+    else if (period === "night" && h >= 6 && h < 22) return { value: null };
+    if (period === "pm" && h < 12) return { value: null };
+    // Unqualified small hours in natural text can mean AM or PM. Show the
+    // 24-hour interpretation in the editable confirmation, never save silently.
+    return { value: hm(h * 60 + minute), uncertain: !mer && !period && !m[2] && h >= 1 && h <= 12 };
+  };
+  const rangeResult = (a, b, period) => {
+    let start = timeValue(a, period);
+    const end = timeValue(b, period), endMeridiem = b.match(/([ap])\.?m\.?$/i);
+    let inferred = false;
+    if (!period && start.uncertain && endMeridiem && +a.trim() < parseInt(b,10)) {
+      start = timeValue(a.trim() + endMeridiem[0]);
+      inferred = true;
+    }
+    return start.value && end.value && start.value < end.value
+      ? { value: [start.value, end.value], uncertain: inferred || start.uncertain || end.uncertain }
+      : { value: null };
+  };
+  const daypart = String.raw`(?:(?:in\s+the\s+)?(` + parts + String.raw`)\s+)?`;
+  // Explicit connectors (English / Russian / Uzbek) and unambiguous clock-clock ranges.
+  take(times, daypart + String.raw`(?:from|с|со|soat)\s+` + clock + String.raw`\s*(?:to|until|до|по|dan|[-–—])\s*` + clock +
+    String.raw`(?:\s*gacha)?(?:\s+(?:in\s+the\s+)?(` + parts + String.raw`))?`, m => rangeResult(m[2], m[3], periodFor(m[1] || m[4])));
+  take(times, clock + String.raw`\s*dan\s*` + clock + String.raw`\s*gacha`, m => rangeResult(m[1], m[2], ""));
+  take(times, clock + String.raw`\s*(?:[-–—]|to|until|до)\s*` + clock, m => /:|[ap]\.?m/i.test(m[1]) && /:|[ap]\.?m/i.test(m[2])
+    ? rangeResult(m[1], m[2], "") : undefined);
+  // Single time, with a daypart before or after it (e.g. утром в 7, at 7 am, soat 7 da).
+  const singleResult = (raw, period) => {
+    const start = timeValue(raw, period);
+    return start.value && start.value < "23:59"
+      ? { value: [start.value, hm(Math.min(1439, mn(start.value) + 60))], uncertain: start.uncertain, defaultEnd: true }
+      : { value: null };
+  };
+  take(times, daypart + String.raw`(?:at|в|soat|соат)\s+` + clock + String.raw`(?:\s*(?:da|час(?:а|ов)?))?(?:\s+(?:in\s+the\s+)?(` + parts + String.raw`))?`,
+    m => singleResult(m[2], periodFor(m[1] || m[3])));
+  take(times, daypart + clock + String.raw`(?:\s+(?:in\s+the\s+)?(` + parts + String.raw`))?`, m =>
+    /:|[ap]\.?m/i.test(m[2]) || m[1] || m[3] ? singleResult(m[2], periodFor(m[1] || m[3])) : undefined);
+  // A vague period or unsupported schedule phrase alongside a date is a
+  // review warning, not a guessed time. Its words remain in the original title.
+  const vague = dates.length && new RegExp(String.raw`(?<!\p{L})(?:in\s+the\s+)?(?:` + parts + String.raw`)(?!\p{L})`, "iu").test(remaining);
+  const unresolved = /(?<!\p{L})(?:at\s+(?:half|quarter|noon|midnight)|в\s+пол[а-яё]+|soat\s+\d{3,}|from\s+\d|с\s+\d|\d{1,2}:\d{1,2}|(?:next|this)\s+(?:week|month|weekend)|in\s+\d+\s+(?:hours?|months?)|через\s+\d+\s+(?:час(?:а|ов)?|месяц(?:а|ев)?)|(?:следующ(?:ей|ем|ую)\s+(?:недел[еию]|месяц))|(?:keyingi|kelasi)\s+(?:hafta|oy)|\d+\s+(?:soat|oy)dan\s+keyin)(?!\p{L})/iu.test(remaining);
+  let warning = !!(vague || unresolved), defaultEnd = false;
+  const cuts = [];
+  const choose = list => {
+    if (!list.length) return null;
+    const first = list[0].value;
+    if (!first || list.some(item => !item.value || JSON.stringify(item.value) !== JSON.stringify(first))) {
+      warning = true;
+      return null;
+    }
+    for (const item of list) {
+      cuts.push(item);
+      warning ||= !!item.uncertain;
+      defaultEnd ||= !!item.defaultEnd;
+    }
+    return first;
+  };
+  const date = choose(dates), time = choose(times);
+  let title = original;
+  for (const {from,to} of cuts.sort((a,b) => b.from-a.from)) title = title.slice(0,from) + " " + title.slice(to);
+  if (cuts.length) title = title.replace(/\s+/g," ").trim().replace(/^[,;:\s]+|[,;:\s]+$/g,"").trim();
+  return { detected: !!(dates.length || times.length || vague || unresolved), title,
+    date: date || selected, start: time?.[0] || "", end: time?.[1] || "", warning, defaultEnd, original };
+}
+
+function openEd(id, start, draftInput, from = day, smart = null) {
   if (!validDate(from)) return;
   const t = id != null ? bget(from, id) : null,
     rec = t?.rid && S.rec?.find((r) => r.id === t.rid);
-  const a = t?.s || (start != null ? hm(start) : ""),
-    b = t?.e || (start != null ? hm(Math.min(start + 60, 1439)) : "");
+  const a = smart?.start ?? (t?.s || (start != null ? hm(start) : "")),
+    b = smart?.end ?? (t?.e || (start != null ? hm(Math.min(start + 60, 1439)) : ""));
   let c = t?.c ?? (view === "month" && mv === "week" ? 0 : filter == "all" ? 0 : +filter);
   form(
-    t ? tr("Edit task") : tr("Add task"),
-    `<label>${tr("Task name")}<input id="et" autocomplete="off" maxlength="140" required placeholder="${tr("What needs doing?")}" value="${esc(t?.t ?? draftInput?.value ?? "")}"></label>
+    smart ? tr("Review smart task") : t ? tr("Edit task") : tr("Add task"),
+    `${smart ? `<p class="smart-entry-original"><strong>${tr("Original entry")}</strong><br>${esc(smart.original)}</p><p class="smart-entry-notice" role="status">${tr(smart.warning ? "Some date or time details are unclear. Check and correct them before adding." : "Check the details, then add the task.")}${smart.defaultEnd ? " " + tr("A one-hour end time is suggested.") : ""}</p>` : ""}<label>${tr("Task name")}<input id="et" autocomplete="off" maxlength="140" required placeholder="${tr("What needs doing?")}" value="${esc(smart?.title ?? t?.t ?? draftInput?.value ?? "")}"></label>
  <div class="ecat">${CATS.map(([name], i) => `<button class="chip" type="button" data-cat="${i}" aria-pressed="${i === c}"><i class="kd k${i}"></i>${name}</button>`).join("")}</div>
  <div class="fields"><label>${tr("Date")}${dateBox(from)}</label>${rec ? ("<label class=\"check\"><input type=\"checkbox\" id=\"future\">"+tr("Apply to future repeats")+"</label>") : `<label>${tr("Repeat")}<select id="repeat"><option value="">${tr("Never")}</option><option value="d">${tr("Daily")}</option><option value="w">${tr("Weekdays")}</option><option value="wk">${tr("Weekly")}</option></select></label>`}</div>
  <div class="fields"><label>${tr("Start time")}<input type="time" id="es" value="${a}"></label><label>${tr("End time")}<input type="time" id="ee" value="${b}"></label></div>
- ${button(tr("Remove time"), "untimed", "link")}`,
+ ${button(tr("Remove time"), "untimed", "link")}
+ ${smart?.warning ? `<label class="check"><input type="checkbox" id="smartChecked" required>${tr("I checked the date and time")}</label>` : ""}
+ ${taskExtraFields(t)}`,
     t ? tr("Save changes") : tr("Add task"),
     () => {
+      if (smart && (!dataAvailable() || profileEpoch !== smart.epoch)) return modal.close();
       const title = $("et").value.trim(),
         k = $("date").value,
         s = $("es").value,
@@ -51,31 +252,37 @@ function openEd(id, start, draftInput, from = day) {
       if (e && (!s || s >= e)) return error(tr("Choose a start time before the end time."));
       const all = $("future")?.checked;
       if (all && from !== k) return error(tr("Change the date for a single occurrence only."));
-      const data = { t: title, c, s: s || undefined, e: e || undefined };
+      const { steps, goalId } = readTaskExtras();
+      const snap = JSON.stringify(S);
+      const data = { t: title, c, s: s || undefined, e: e || undefined, steps };
       const item = t || { id: S.id++, d: false };
       if (t && from !== k) {
         bdel(from, id);
         delete item.rid;
       }
       if (!t || from !== k) bl(k).push(item);
-      Object.assign(item, data);
+      Object.assign(item, data, { goalId });
       delete item.sample;
       if (all) {
-        Object.assign(rec, data);
+        Object.assign(rec, { ...data, steps: taskStepReset(steps) });
         for (const [date, list] of Object.entries(S.tasks))
-          if (date > k) for (const x of list) if (x.rid === rec.id && !x.d) Object.assign(x, data);
+          if (date > k) for (const x of list) if (x.rid === rec.id && !x.d) Object.assign(x, { ...data, steps: taskStepReset(steps) });
       }
       const r = $("repeat")?.value;
       if (r) {
         item.rid = S.id++;
-        (S.rec ??= []).push({ ...data, id: item.rid, r, start: k, dow: (parse(k).getDay() + 6) % 7 });
+        (S.rec ??= []).push({ ...data, steps: taskStepReset(steps), id: item.rid, r, start: k, dow: (parse(k).getDay() + 6) % 7 });
       }
-      if (draftInput) draftInput.value = "";
+      if (draftInput) {
+        draftInput.value = "";
+        if (smart && $("quickTitle")?.dataset.k === draftInput.dataset.k && $("quickTitle").value.trim() === smart.original)
+          $("quickTitle").value = "";
+      }
       if (view !== "month" || mv !== "week") {
         day = k;
         resetDay();
       }
-      finish(t ? tr("Task updated") : tr("Task added"));
+      finish(t ? tr("Task updated") : tr("Task added"), snap);
     },
     t ? button(tr("Delete"), "deleteTask", "link danger") : "",
   );
@@ -91,7 +298,25 @@ function openEd(id, start, draftInput, from = day) {
     del.dataset.id = t.id;
     del.dataset.c = from;
   }
-  $("et").select();
+  if (!smart) $("et").select();
+  bindTaskExtras();
+  attachTaskConflictWarning(from,id);
+}
+function reviewSmartTask(text, draftInput) {
+  const parsed = parseSmartTask(text, TODAY, day);
+  openEd(null, null, draftInput, parsed.date, { ...parsed, epoch: profileEpoch });
+  return true;
+}
+function openSmartEntry() {
+  const draft = $("quickTitle");
+  if (draft?.value.trim()) return reviewSmartTask(draft.value, draft);
+  form(tr("Smart task"),
+    `<label>${tr("Describe your task")}<input id="smartText" maxlength="140" required placeholder="${tr("Tomorrow 16:00–17:00 chess")}"></label><p>${tr("Understands common dates and times in English, Russian and Uzbek. Works offline.")}</p>`,
+    tr("Review task"), () => {
+      const text = $("smartText").value.trim();
+      if (!text) return error(tr("Enter a task name."));
+      reviewSmartTask(text, draft);
+    });
 }
 function error(msg) {
   $("error").textContent = msg;
@@ -241,7 +466,12 @@ const actions = {
   new: () => openEd(),
   weekEdit(d) { if (validDate(d.c) && bget(d.c,d.id)) openEd(d.id, null, null, d.c); },
   weekNew(d) { if (validDate(d.c)) openEd(null, d.m === undefined ? null : Math.min(1425,Math.max(0,+d.m)), null, d.c); },
-  quickEditor: () => openEd(null, null, $("quickTitle")),
+  quickEditor() {
+    const draft = $("quickTitle");
+    if (draft?.value.trim() && parseSmartTask(draft.value, TODAY, day).detected) reviewSmartTask(draft.value, draft);
+    else openEd(null, null, draft);
+  },
+  smartEntry: openSmartEntry,
   newHabit: () => editHabit(),
   boardAdd: (d) => addBoardTask(document.querySelector(`.bin[data-c="${d.c}"]`)),
   habit: (d) => editHabit(d.id),
@@ -250,7 +480,7 @@ const actions = {
   search,
   focusGoal: () => $("gi").focus(),
   clearGoals() {
-    resetGoalFilters();
+    resetGoalFilters("all");
     refreshGoals();
     $("goalSearch").focus();
   },
@@ -264,7 +494,7 @@ const actions = {
   keep: () => starter(false),
   remove: () => starter(true),
   untimed() {
-    $("es").value = $("ee").value = "";
+    for (const field of [$("es"), $("ee")]) setControlValue(field, "");
   },
   date() {
     form(tr("Go to date"), dateBox(), tr("Open day"), () => gotoDay($("date").value), button(tr("Today"), "today"));
@@ -294,6 +524,8 @@ const actions = {
     const t = { ...bget(day, d.id), id: S.id++, d: false };
     delete t.rid;
     delete t.sample;
+    t.steps = taskStepReset(t.steps);
+    delete t.goalId;
     bl(day).push(t);
     finish(tr("Task duplicated"));
   },
@@ -389,6 +621,7 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   const t = $("quickTitle").value.trim();
   if (t) {
+    if (parseSmartTask(t, TODAY, day).detected) return reviewSmartTask(t, $("quickTitle"));
     $("quickTitle").value = "";
     bl(day).push({ id: S.id++, c: filter == "all" ? 0 : +filter, t, d: false });
     save();
@@ -527,10 +760,10 @@ if (FB_CONFIG)
   });
 render();
 
-function resetGoalFilters() {
+function resetGoalFilters(filter = "active") {
   $("goalSearch").value = "";
   document.querySelectorAll("[data-filter-goal]").forEach(button =>
-    button.setAttribute("aria-pressed", button.dataset.filterGoal === "all"));
+    button.setAttribute("aria-pressed", button.dataset.filterGoal === filter));
 }
 function refreshGoals() {
   const filter = document.querySelector("[data-filter-goal][aria-pressed=true]").dataset.filterGoal;
@@ -547,42 +780,231 @@ function initGoalCalendar() {
       refreshGoals();
     };
   });
-  const trigger = $("gd"),
-    panel = $("goalPicker");
-  let cursor,
-    months = false;
+  bindThemedSelect($("goalSort"));
+  bindDateCalendar($("gd"), $("goalPicker"), {
+    get: () => $("gd").value,
+    set: k => {
+      const trigger = $("gd");
+      trigger.value = k;
+      trigger.querySelector("span").textContent = k ? formatControlDate(k) : tr("Target date");
+    },
+    fallback: () => ym === TODAY.slice(0, 7) ? TODAY : ym + "-01"
+  });
+}
 
-  function place() {
-    const rect = trigger.getBoundingClientRect();
-    const top = rect.bottom + 8;
-    const bottom = matchMedia("(max-width:1000px)").matches
-      ? $("side").getBoundingClientRect().top - 8
-      : innerHeight - 10;
-    const above = rect.top - panel.offsetHeight - 8;
-    const left = Math.max(
-      10,
-      Math.min(rect.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 10),
-    );
-    panel.style.left = left + "px";
-    panel.style.top =
-      Math.max(
-        10,
-        top + panel.offsetHeight <= bottom
-          ? top
-          : above >= 10
-            ? above
-            : (bottom - panel.offsetHeight) / 2,
-      ) + "px";
+function formatControlDate(k) {
+  return new Intl.DateTimeFormat(orbitLanguage, {year:"numeric",month:"2-digit",day:"2-digit"}).format(parse(k));
+}
+function placeControl(trigger, panel) {
+  const rect = trigger.getBoundingClientRect();
+  const bottom = !trigger.closest("dialog") && matchMedia("(max-width:1000px)").matches
+    ? $("side").getBoundingClientRect().top - 8 : innerHeight - 10;
+  const top = rect.bottom + 7, above = rect.top - panel.offsetHeight - 7;
+  panel.style.left = Math.max(10, Math.min(rect.left, innerWidth - panel.offsetWidth - 10)) + "px";
+  panel.style.top = Math.max(10, top + panel.offsetHeight <= bottom
+    ? top : above >= 10 ? above : (bottom - panel.offsetHeight) / 2) + "px";
+}
+function enhanceFormControls(root) {
+  root.querySelectorAll("select").forEach(bindThemedSelect);
+  root.querySelectorAll('input[type="date"]').forEach(bindThemedDate);
+  root.querySelectorAll('input[type="time"]').forEach(bindThemedTime);
+}
+function buildControl(native, kind, label) {
+  if (!HTMLElement.prototype.showPopover || native.closest(".control-shell")) return;
+  const shell = document.createElement("span"),
+    trigger = document.createElement("button"), panel = document.createElement("div"),
+    text = document.createElement("span");
+  const labels = Array.from(native.labels || []);
+  shell.className = "control-shell";
+  native.before(shell);
+  shell.append(native, trigger, panel);
+  native.classList.add("control-native");
+  native.tabIndex = -1;
+  native.setAttribute("aria-hidden", "true");
+  trigger.className = "control-trigger";
+  trigger.id = native.id + "ControlTrigger";
+  // Implicit labels used to forward clicks on their text/gaps to the invisible native picker.
+  // Associate every label with the visible button instead. Keep native input events and validation.
+  labels.forEach(label => label.htmlFor = trigger.id);
+  native.addEventListener("click", e => e.preventDefault());
+  trigger.type = "button";
+  trigger.append(text);
+  trigger.insertAdjacentHTML("beforeend", ic(kind === "calendar" ? "month" : kind === "time" ? "clock" : "down"));
+  panel.id = native.id + "ControlPopup";
+  panel.className = "control-" + kind;
+  panel.setAttribute("popover", "auto");
+  panel.setAttribute("aria-label", label);
+  trigger.setAttribute("aria-controls", panel.id);
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-haspopup", kind === "options" ? "listbox" : "dialog");
+  trigger.onclick = () => panel.togglePopover();
+  panel.addEventListener("toggle", e => trigger.setAttribute("aria-expanded", String(e.newState === "open")));
+  native.addEventListener("invalid", () => trigger.focus());
+  panel.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation();
+      panel.hidePopover(); trigger.focus({preventScroll: true});
+    }
+  });
+  const update = value => {
+    text.textContent = value;
+    trigger.setAttribute("aria-label", label + (value ? ": " + value : ""));
+  };
+  return { trigger, panel, update };
+}
+function controlLabel(native, fallback) {
+  return native.getAttribute("aria-label") || native.labels?.[0]?.firstChild?.textContent.trim() || fallback;
+}
+function bindThemedDate(native) {
+  const c = buildControl(native, "calendar", controlLabel(native, tr("Date")));
+  if (!c) return;
+  const {trigger, panel, update} = c;
+  panel.setAttribute("role", "dialog");
+  const sync = () => update(native.value ? formatControlDate(native.value) : tr("Date"));
+  native.addEventListener("input", sync);
+  native.addEventListener("change", sync);
+  sync();
+  bindDateCalendar(trigger, panel, {
+    get: () => native.value, required: native.required, fallback: () => day,
+    set: k => setControlValue(native, k)
+  });
+}
+function setControlValue(native, value) {
+  native.value = value;
+  native.dispatchEvent(new Event("input", {bubbles:true}));
+  native.dispatchEvent(new Event("change", {bubbles:true}));
+}
+function bindThemedTime(native) {
+  const label = controlLabel(native, tr("Time"));
+  const c = buildControl(native, "time", label);
+  if (!c) return;
+  const {trigger, panel, update} = c;
+  panel.setAttribute("role", "dialog");
+  const sync = () => update(native.value || "--:--");
+  native.addEventListener("input", sync);
+  native.addEventListener("change", sync);
+  sync();
+  let values;
+  function choose(button) {
+    const column = button.parentElement;
+    values[Number(column.dataset.part)] = button.dataset.value;
+    column.querySelectorAll("button").forEach(b => {
+      b.setAttribute("aria-pressed", String(b === button));
+      b.tabIndex = b === button ? 0 : -1;
+    });
+    panel.querySelector(".time-value").textContent = values.join(":");
   }
+  function apply(value) {
+    panel.hidePopover();
+    trigger.focus({preventScroll:true});
+    setControlValue(native, value);
+  }
+  panel.addEventListener("toggle", e => {
+    if (e.newState !== "open") return;
+    const now = new Date();
+    values = (native.value || hm(now.getHours() * 60 + now.getMinutes())).split(":");
+    panel.innerHTML = `<div class="time-picker-head"><span>${esc(label)}</span><strong class="time-value">${values.join(":")}</strong></div>
+      <div class="time-picker-columns">${[24,60].map((count, part) => `<div><div class="time-column-label">${tr(part ? "Minutes" : "Hours")}</div>
+      <div class="time-column" role="group" aria-label="${tr(part ? "Minutes" : "Hours")}" data-part="${part}">${Array.from({length:count}, (_, n) => {
+        const value = String(n).padStart(2,"0"), selected = value === values[part];
+        return `<button type="button" data-value="${value}" aria-pressed="${selected}" tabindex="${selected ? 0 : -1}">${value}</button>`;
+      }).join("")}</div></div>`).join("")}</div>
+      <div class="time-picker-foot">${native.required ? "" : `<button type="button" class="chip" data-clear-time>${tr("Clear")}</button>`}<button type="button" class="primary" data-apply-time>${tr("Apply")}</button></div>`;
+    placeControl(trigger, panel);
+    panel.querySelectorAll('.time-column button[aria-pressed="true"]').forEach(b => {
+      const col = b.parentElement;
+      col.scrollTop = b.offsetTop - (col.clientHeight - b.offsetHeight) / 2;
+    });
+    panel.querySelector('.time-column button[aria-pressed="true"]')?.focus({preventScroll:true});
+  });
+  panel.onclick = e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.hasAttribute("data-apply-time")) return apply(values.join(":"));
+    if (btn.hasAttribute("data-clear-time")) return apply("");
+    if (btn.dataset.value != null) choose(btn);
+  };
+  panel.addEventListener("keydown", e => {
+    const btn = e.target.closest("button[data-value]");
+    if (!btn) return;
+    const options = [...btn.parentElement.children];
+    const index = options.indexOf(btn);
+    let next = {ArrowUp:options[index-1],ArrowDown:options[index+1],Home:options[0],End:options.at(-1)}[e.key];
+    if (!next) return;
+    e.preventDefault();
+    choose(next);
+    next.focus();
+  });
+}
+function bindThemedSelect(native) {
+  const c = buildControl(native, "options", controlLabel(native, ""));
+  if (!c) return;
+  const {trigger, panel, update} = c;
+  panel.setAttribute("role", "listbox");
+  const sync = () => {
+    update(native.selectedOptions[0]?.textContent || "");
+    panel.querySelectorAll("[role=option]").forEach(option =>
+      option.setAttribute("aria-selected", String(+option.dataset.index === native.selectedIndex)));
+  };
+  native.addEventListener("input", sync);
+  native.addEventListener("change", sync);
+  sync();
+  panel.addEventListener("toggle", e => {
+    if (e.newState !== "open") return;
+    panel.replaceChildren(...Array.from(native.options, (source, index) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.setAttribute("role", "option");
+      option.dataset.index = index;
+      option.tabIndex = -1;
+      option.disabled = source.disabled;
+      option.textContent = source.textContent;
+      return option;
+    }));
+    sync();
+    panel.style.width = Math.min(innerWidth - 20, Math.max(trigger.offsetWidth, 192)) + "px";
+    placeControl(trigger, panel);
+    (panel.querySelector("[aria-selected=true]:not(:disabled)") || panel.querySelector("button:not(:disabled)"))?.focus({preventScroll:true});
+  });
+  panel.onclick = e => {
+    const option = e.target.closest("button[data-index]");
+    if (!option || option.disabled) return;
+    panel.hidePopover();
+    trigger.focus({preventScroll:true});
+    if (native.selectedIndex === +option.dataset.index) return;
+    native.selectedIndex = +option.dataset.index;
+    native.dispatchEvent(new Event("input", {bubbles:true}));
+    native.dispatchEvent(new Event("change", {bubbles:true}));
+  };
+  trigger.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!panel.matches(":popover-open")) panel.showPopover();
+    }
+  });
+  panel.addEventListener("keydown", e => {
+    const options = [...panel.querySelectorAll("button:not(:disabled)")];
+    const index = options.indexOf(document.activeElement);
+    let next;
+    if (e.key === "ArrowDown") next = options[Math.min(index + 1, options.length - 1)];
+    else if (e.key === "ArrowUp") next = options[Math.max(index - 1, 0)];
+    else if (e.key === "Home") next = options[0];
+    else if (e.key === "End") next = options.at(-1);
+    else if (e.key === "Tab") {
+      panel.hidePopover(); trigger.focus({preventScroll:true}); return;
+    } else if (e.key.length === 1 && e.key !== " ")
+      next = [...options.slice(index + 1), ...options.slice(0,index+1)].find(o => o.textContent.toLowerCase().startsWith(e.key.toLowerCase()));
+    if (next) {e.preventDefault(); next.focus();}
+  });
+}
 
+// Shared themed calendar; the goal date remains optional, task dates required.
+function bindDateCalendar(trigger, panel, config) {
+  let cursor, months = false;
+  const {get, set, required, fallback} = config;
+  function place() { placeControl(trigger, panel); }
   function select(k) {
-    trigger.value = k;
-    const d = k && parse(k);
-    const text = k
-      ? MON[d.getMonth()].slice(0, 3) + " " + d.getDate() + ", " + d.getFullYear()
-      : tr("Target date");
-    trigger.querySelector("span").textContent = text;
-    trigger.setAttribute("aria-label", k ? tr("Target date, ") + text : text);
+    set(k);
     panel.hidePopover();
     trigger.focus({ preventScroll: true });
   }
@@ -608,7 +1030,7 @@ function initGoalCalendar() {
         date = parse(k);
       return `<button type="button" data-date="${k}" class="${date.getMonth() === m ? "" : "adjacent"}"
         tabindex="${k === cursor ? 0 : -1}" aria-label="${MON[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}"
-        aria-pressed="${k === trigger.value}" ${k === TODAY ? 'aria-current="date"' : ""}>${date.getDate()}</button>`;
+        aria-pressed="${k === get()}" ${validDate(k) ? "" : "disabled"} ${k === TODAY ? 'aria-current="date"' : ""}>${date.getDate()}</button>`;
     }).join("");
     const monthChoices = MON.map(
       (name, i) =>
@@ -625,7 +1047,7 @@ function initGoalCalendar() {
         ? `<div class="pickerMonths">${monthChoices}</div>`
         : `<div class="pickerDays">${DOW.map((n) => `<span>${n.slice(0, 2)}</span>`).join("")}${days}</div>`
     }
-    <div class="pickerFoot"><button type="button" data-clear>${tr("Clear")}</button><button type="button" data-today>${tr("Today")}</button></div>`;
+    <div class="pickerFoot">${required ? "" : `<button type="button" data-clear>${tr("Clear")}</button>`}<button type="button" data-today>${tr("Today")}</button></div>`;
     place();
     panel
       .querySelector(focus || (months ? "[data-month][aria-pressed=true]" : '[data-date][tabindex="0"]'))
@@ -634,7 +1056,7 @@ function initGoalCalendar() {
 
   panel.addEventListener("toggle", (e) => {
     if (e.newState !== "open") return;
-    cursor = trigger.value || (ym === TODAY.slice(0, 7) ? TODAY : ym + "-01");
+    cursor = get() || fallback();
     months = false;
     draw();
   });
@@ -656,7 +1078,7 @@ function initGoalCalendar() {
   panel.onkeydown = (e) => {
     if (!e.target.dataset.date) return;
     const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-    if (offset) cursor = shift(cursor, offset);
+    if (offset) { const next = shift(cursor, offset); if (validDate(next)) cursor = next; }
     else if (e.key === "PageUp" || e.key === "PageDown")
       moveMonth((e.key === "PageUp" ? -1 : 1) * (e.shiftKey ? 12 : 1));
     else return;
@@ -665,8 +1087,7 @@ function initGoalCalendar() {
   };
 }
 function closeGoalCalendar() {
-  const panel = $("goalPicker");
-  if (panel?.matches(":popover-open")) panel.hidePopover();
+  document.querySelectorAll("#goalPicker:popover-open,.control-calendar:popover-open,.control-options:popover-open,.control-time:popover-open").forEach(panel => panel.hidePopover());
 }
 window.addEventListener("resize", closeGoalCalendar);
 window.addEventListener("scroll", closeGoalCalendar, { passive: true });
